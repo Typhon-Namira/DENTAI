@@ -54,6 +54,8 @@ function PublicARStore({ slug }: { slug: string }) {
   const [store, setStore] = useState<Store | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const viewerRef = useRef<any>(null);
+  const [modelReady, setModelReady] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -66,20 +68,12 @@ function PublicARStore({ slug }: { slug: string }) {
 
   const apple = isApple();
   const android = isAndroid();
-  const fallback = new URL(window.location.href);
-  fallback.searchParams.set("ar-fallback", "1");
-  let launchHref = "";
-  if (store && android) {
-    const params = new URLSearchParams({
-      file: store.android_glb_url,
-      mode: "ar_preferred",
-      title: store.name
-    });
-    if (store.android_audio_url) params.set("sound", store.android_audio_url);
-    launchHref = "intent://arvr.google.com/scene-viewer/1.0?" + params.toString() +
-      "#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=" +
-      encodeURIComponent(fallback.toString()) + ";end;";
-  }
+  const launchAR = () => {
+    const viewer = viewerRef.current;
+    if (!viewer || !modelReady || !viewer.canActivateAR) return;
+    // Must run synchronously inside the real tap/click gesture.
+    void viewer.activateAR();
+  };
 
   const snowflakes = Array.from({ length: 34 }, (_, index) => ({
     left: ((index * 37 + 7) % 100) + "%",
@@ -113,22 +107,26 @@ function PublicARStore({ slug }: { slug: string }) {
       <h1>Տես Ձմեռ Պապին<br /><em>և ստացիր քո նվերը</em></h1>
       <p className="santa-description">Միացիր կախարդական ամանորյա արկածին։ Ձմեռ Պապը քեզ համար անակնկալ ունի։</p>
       {fallbackRequested && <p className="santa-notice">Եթե AR-ը չբացվեց, ստուգիր՝ արդյոք այս սարքում տեղադրված և թարմացված են AR ծառայությունները։</p>}
-      {apple ? (
-        <a className="santa-cta" rel="ar" href={store.iphone_usdz_url}>
-          <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="" width="1" height="1" />
+      {(apple || android) ? (
+        <button type="button" className="santa-cta" onClick={launchAR} disabled={!modelReady}>
           <span className="santa-cta-icon">🎁</span>
           <span>Տես Ձմեռ Պապին և ստացիր քո նվերը</span>
           <span className="santa-cta-arrow">→</span>
-        </a>
-      ) : android ? (
-        <a className="santa-cta" href={launchHref}>
-          <span className="santa-cta-icon">🎁</span>
-          <span>Տես Ձմեռ Պապին և ստացիր քո նվերը</span>
-          <span className="santa-cta-arrow">→</span>
-        </a>
+        </button>
       ) : (
         <div className="santa-cta santa-cta-disabled"><span className="santa-cta-icon">🎁</span><span>Բացիր այս հղումը iPhone-ով կամ Android-ով</span></div>
       )}
+      <ModelViewer
+        ref={viewerRef}
+        src={store.android_glb_url}
+        ios-src={store.iphone_usdz_url}
+        ar
+        ar-modes="scene-viewer quick-look"
+        ar-scale="auto"
+        camera-controls
+        onLoad={() => setModelReady(true)}
+        style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", opacity: 0, pointerEvents: "none", zIndex: -1 }}
+      />
       <div className="santa-footnote"><span>❄</span> Ձմեռային հրաշքը սկսվում է մեկ հպումով <span>❄</span></div>
     </section>
     <div className="santa-bottom" aria-hidden="true"><span>✧</span> MAKE A WISH <span>✧</span></div>
