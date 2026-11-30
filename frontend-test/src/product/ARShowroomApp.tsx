@@ -69,6 +69,14 @@ function PublicARStore({ slug }: { slug: string }) {
     return { kind: "other" as const, url: store.iphone_usdz_url };
   }, [store]);
 
+  useEffect(() => {
+    if (!launch) return;
+    // Attempt a direct native hand-off; browsers may block automatic app launches,
+    // so the visible launch link below remains as the user-gesture fallback.
+    const timer = window.setTimeout(() => window.location.assign(launch.url), 250);
+    return () => window.clearTimeout(timer);
+  }, [launch]);
+
   if (loading) return <main style={publicShell}><p>Preparing AR experience…</p></main>;
   if (error || !store) return <main style={publicShell}><h1>AR experience unavailable</h1><p>{error || "Store not found."}</p></main>;
   return <main style={publicShell}>
