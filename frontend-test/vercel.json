@@ -5,6 +5,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/s/:slug",
+      "destination": "/api/ar-launch?slug=:slug"
+    },
+    {
       "source": "/api/((?!ar-showroom).*)",
       "destination": "https://18-185-183-79.sslip.io/api/$1"
     },
