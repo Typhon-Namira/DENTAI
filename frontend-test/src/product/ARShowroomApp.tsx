@@ -8,15 +8,13 @@ type FormState = Omit<Store, "id" | "is_active"> & { is_active: boolean };
 const EMPTY: FormState = {
   name: "", slug: "", android_glb_url: "", android_audio_url: "", iphone_usdz_url: "", is_active: true
 };
-const TOKEN_KEY = "teta2-ar-admin-session";
-const API = "/api/v1/ar-showroom";
+const API = "/api/ar-showroom";
 
-async function request<T>(path: string, token?: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(API + path, {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers || {})
     }
   });
@@ -100,7 +98,7 @@ function PublicARStore({ slug }: { slug: string }) {
 }
 
 function AdminConsole() {
-  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || "");
+  const [token, setToken] = useState("");
   const [username, setUsername] = useState("typhon_namira");
   const [password, setPassword] = useState("");
   const [stores, setStores] = useState<Store[]>([]);
@@ -110,27 +108,29 @@ function AdminConsole() {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
 
-  async function load(auth: string) {
-    const result = await request<{ items: Store[] }>("/admin/stores", auth);
+  async function load() {
+    const result = await request<{ items: Store[] }>("/admin/stores");
     setStores(result.items);
   }
   useEffect(() => {
+    request("/admin/session").then(() => setToken("authenticated")).catch(() => setToken(""));
+  }, []);
+  useEffect(() => {
     if (!token) return;
-    load(token).catch(() => { sessionStorage.removeItem(TOKEN_KEY); setToken(""); });
+    load().catch(() => setToken(""));
   }, [token]);
 
   async function login(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      const result = await request<{ access_token: string }>("/admin/login", undefined, {
+      await request("/admin/login", {
         method: "POST", body: JSON.stringify({ username, password })
       });
-      sessionStorage.setItem(TOKEN_KEY, result.access_token);
-      setPassword(""); setToken(result.access_token);
+      setPassword(""); setToken("authenticated");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Login failed"); }
     finally { setBusy(false); }
   }
-  function logout() { sessionStorage.removeItem(TOKEN_KEY); setToken(""); setStores([]); }
+  async function logout() { try { await request("/admin/logout", { method: "POST" }); } finally { setToken(""); setStores([]); } }
   function editStore(store: Store) {
     setEditing(store.id);
     setForm({
@@ -146,17 +146,17 @@ function AdminConsole() {
     try {
       if (editing) {
         const { slug: _slug, ...update } = form;
-        await request(`/admin/stores/${editing}`, token, { method: "PATCH", body: JSON.stringify(update) });
+        await request(`/admin/stores/${editing}`, { method: "PATCH", body: JSON.stringify(update) });
       } else {
-        await request("/admin/stores", token, { method: "POST", body: JSON.stringify(form) });
+        await request("/admin/stores", { method: "POST", body: JSON.stringify(form) });
       }
-      setForm(EMPTY); setEditing(null); await load(token);
+      setForm(EMPTY); setEditing(null); await load();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Save failed"); }
     finally { setBusy(false); }
   }
   async function remove(store: Store) {
     if (!token || !window.confirm(`Delete ${store.name} and free its slug?`)) return;
-    try { await request(`/admin/stores/${store.id}`, token, { method: "DELETE" }); await load(token); }
+    try { await request(`/admin/stores/${store.id}`, { method: "DELETE" }); await load(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Delete failed"); }
   }
   const visibleSlots = Array.from({ length: 50 }, (_, index) => ({
