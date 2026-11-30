@@ -52,6 +52,8 @@ function PublicARStore({ slug }: { slug: string }) {
   const [store, setStore] = useState<Store | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [launchFailed, setLaunchFailed] = useState(false);
+
   useEffect(() => {
     let live = true;
     request<Omit<Store, "id" | "is_active">>(`/public/${encodeURIComponent(slug)}`)
@@ -61,47 +63,74 @@ function PublicARStore({ slug }: { slug: string }) {
     return () => { live = false; };
   }, [slug]);
 
-  const launch = useMemo(() => {
-    if (!store) return null;
-    if (isApple()) return { kind: "apple" as const, url: store.iphone_usdz_url };
-    if (isAndroid()) {
-      const scene = new URL("https://arvr.google.com/scene-viewer/1.0");
-      scene.searchParams.set("file", store.android_glb_url);
-      scene.searchParams.set("mode", "ar_preferred");
-      if (store.android_audio_url) scene.searchParams.set("sound", store.android_audio_url);
-      const fallback = encodeURIComponent(store.android_glb_url);
-      const intent = `intent://arvr.google.com/scene-viewer/1.0?${scene.searchParams.toString()}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end`;
-      return { kind: "android" as const, url: intent };
-    }
-    return { kind: "other" as const, url: store.iphone_usdz_url };
-  }, [store]);
+  const apple = isApple();
+  const android = isAndroid();
+  const fallbackUrl = typeof window !== "undefined" ? window.location.href : "";
+
+  const androidIntent = useMemo(() => {
+    if (!store || !android) return "";
+    const params = new URLSearchParams({
+      file: store.android_glb_url,
+      mode: "ar_preferred",
+      title: store.name
+    });
+    if (store.android_audio_url) params.set("sound", store.android_audio_url);
+    const fallback = encodeURIComponent(fallbackUrl);
+    return `intent://arvr.google.com/scene-viewer/1.0?${params.toString()}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+  }, [store, android, fallbackUrl]);
 
   useEffect(() => {
-    if (!launch) return;
-    // Attempt a direct native hand-off; browsers may block automatic app launches,
-    // so the visible launch link below remains as the user-gesture fallback.
-    const timer = window.setTimeout(() => window.location.assign(launch.url), 250);
-    return () => window.clearTimeout(timer);
-  }, [launch]);
+    if (!store) return;
+    if (android && androidIntent) {
+      // Chrome handles this intent by handing the GLB to Google's native Scene Viewer.
+      // Keep a user-tappable fallback because some browsers block automatic app launches.
+      const timer = window.setTimeout(() => {
+        window.location.href = androidIntent;
+        window.setTimeout(() => setLaunchFailed(true), 1800);
+      }, 80);
+      return () => window.clearTimeout(timer);
+    }
+    if (apple) {
+      // Safari's rel="ar" link is the supported web entry point for AR Quick Look.
+      // The visible fallback link remains available if automatic hand-off is blocked.
+      const timer = window.setTimeout(() => {
+        document.getElementById("ar-quick-look-launch")?.click();
+        window.setTimeout(() => setLaunchFailed(true), 1800);
+      }, 150);
+      return () => window.clearTimeout(timer);
+    }
+    setLaunchFailed(true);
+  }, [store, android, apple, androidIntent]);
 
   if (loading) return <main style={publicShell}><p>Preparing AR experience…</p></main>;
   if (error || !store) return <main style={publicShell}><h1>AR experience unavailable</h1><p>{error || "Store not found."}</p></main>;
+
+  if (apple) return <main style={publicShell}>
+    <a id="ar-quick-look-launch" rel="ar" href={store.iphone_usdz_url}
+      style={{ ...primaryLink, position: "absolute", left: 20, bottom: 20, zIndex: 2 }}>
+      <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="" width="1" height="1" />
+      Open AR experience
+    </a>
+    {launchFailed && <p style={{ ...panel, position: "absolute", bottom: 76, margin: 20 }}>
+      Tap “Open AR experience” if AR Quick Look did not open automatically.
+    </p>}
+  </main>;
+
+  if (android) return <main style={publicShell}>
+    {launchFailed && <div style={{ ...panel, textAlign: "center", maxWidth: 380 }}>
+      <h2>{store.name}</h2>
+      <p style={{ color: "#687787", lineHeight: 1.6 }}>If AR did not open automatically, tap below to launch the native AR viewer.</p>
+      <a href={androidIntent} style={primaryLink}>Open AR experience</a>
+    </div>}
+  </main>;
+
   return <main style={publicShell}>
-    <div style={{ ...panel, textAlign: "center" }}>
+    <div style={{ ...panel, textAlign: "center", maxWidth: 420 }}>
       <div style={{ fontSize: 12, letterSpacing: 3, color: "#82909e" }}>TETA2 · AR SHOWROOM</div>
-      <h1 style={{ fontSize: 30, margin: "16px 0 8px" }}>{store.name}</h1>
-      <p style={{ color: "#687787", lineHeight: 1.6 }}>Your augmented reality experience is ready.</p>
-      {launch?.kind === "apple" ? (
-        <a rel="ar" href={launch.url} style={primaryLink}>
-          <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="" style={{ width: 1, height: 1 }} />
-          View in AR
-        </a>
-      ) : launch?.kind === "android" ? (
-        <a href={launch.url} style={primaryLink}>View in AR</a>
-      ) : (
-        <a href={store.iphone_usdz_url} style={primaryLink}>Open 3D model</a>
-      )}
-      <p style={{ marginTop: 20, color: "#8793a0", fontSize: 12 }}>Allow camera access when your device requests it.</p>
+      <h1 style={{ fontSize: 28, margin: "16px 0 8px" }}>{store.name}</h1>
+      <p style={{ color: "#687787", lineHeight: 1.6 }}>
+        Open this store link on an AR-capable iPhone or Android phone to launch the camera-based experience.
+      </p>
     </div>
   </main>;
 }
