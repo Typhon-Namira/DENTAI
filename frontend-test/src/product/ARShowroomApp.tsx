@@ -54,12 +54,10 @@ function PublicARStore({ slug }: { slug: string }) {
   const [store, setStore] = useState<Store | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [arStatus, setArStatus] = useState("Ready to start AR");
-  const viewerRef = useRef<any>(null);
 
   useEffect(() => {
     let live = true;
-    request<Omit<Store, "id" | "is_active">>(`/public/${encodeURIComponent(slug)}`)
+    request<Omit<Store, "id" | "is_active">>("/public/" + encodeURIComponent(slug))
       .then(value => { if (live) setStore({ ...value, id: "", is_active: true }); })
       .catch(reason => { if (live) setError(reason instanceof Error ? reason.message : "This AR link is unavailable."); })
       .finally(() => { if (live) setLoading(false); });
@@ -68,75 +66,74 @@ function PublicARStore({ slug }: { slug: string }) {
 
   const apple = isApple();
   const android = isAndroid();
-  if (loading) return <main style={publicShell}><p>Preparing AR experience…</p></main>;
-  if (error || !store) return <main style={publicShell}><h1>AR experience unavailable</h1><p>{error || "Store not found."}</p></main>;
+  const fallback = new URL(window.location.href);
+  fallback.searchParams.set("ar-fallback", "1");
+  let launchHref = "";
+  if (store && android) {
+    const params = new URLSearchParams({
+      file: store.android_glb_url,
+      mode: "ar_preferred",
+      title: store.name
+    });
+    if (store.android_audio_url) params.set("sound", store.android_audio_url);
+    launchHref = "intent://arvr.google.com/scene-viewer/1.0?" + params.toString() +
+      "#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=" +
+      encodeURIComponent(fallback.toString()) + ";end;";
+  }
 
-  if (apple) return <main style={publicShell}>
-    <a id="ar-quick-look-launch" rel="ar" href={store.iphone_usdz_url}
-      style={{ ...primaryLink, position: "absolute", left: 20, bottom: 20, zIndex: 2 }}>
-      <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="" width="1" height="1" />
-      Open AR experience
-    </a>
-  </main>;
+  const snowflakes = Array.from({ length: 34 }, (_, index) => ({
+    left: ((index * 37 + 7) % 100) + "%",
+    delay: (-((index * 13) % 19)) + "s",
+    duration: (12 + ((index * 7) % 13)) + "s",
+    size: (5 + ((index * 11) % 9)) + "px",
+    opacity: 0.35 + ((index * 17) % 60) / 100
+  }));
+  const snow = <div className="santa-snow" aria-hidden="true">
+    {snowflakes.map((flake, i) => <i key={i} style={{ left: flake.left, animationDelay: flake.delay, animationDuration: flake.duration, width: flake.size, height: flake.size, opacity: flake.opacity }} />)}
+  </div>;
 
-  if (android) return <main style={{ ...publicShell, padding: 0, display: "block", background: "#101820" }}>
-    <header style={{ padding: "16px 20px", color: "#fff", fontWeight: 700 }}>{store.name}</header>
-    <div style={{ position: "relative" }}>
-      <ModelViewer
-        ref={viewerRef}
-        src={store.android_glb_url}
-        alt={`3D product model for ${store.name}`}
-        ar
-        ar-modes="scene-viewer webxr"
-        ar-scale="auto"
-        camera-controls
-        autoplay
-        shadow-intensity="1"
-        style={{ width: "100%", height: "calc(100vh - 150px)", background: "#f4f6f8" }}
-        onArStatus={(event: any) => {
-          const status = event?.detail?.status;
-          if (status) setArStatus(status === "failed" ? "AR launch failed. Check browser permissions or AR service." : status);
-        }}
-      />
-      <button
-        type="button"
-        onClick={() => {
-          const viewer = viewerRef.current;
-          if (!viewer) {
-            setArStatus("AR viewer is not ready yet.");
-            return;
-          }
-          setArStatus("Requesting camera-based AR…");
-          try {
-            viewer.activateAR();
-          } catch (error) {
-            setArStatus(error instanceof Error ? error.message : "Could not start AR.");
-          }
-        }}
-        style={{
-          position: "absolute", right: 18, bottom: 18, zIndex: 5,
-          border: 0, borderRadius: 999, padding: "14px 22px",
-          background: "#263d51", color: "#fff", fontWeight: 700,
-          boxShadow: "0 4px 18px rgba(0,0,0,.25)", cursor: "pointer"
-        }}
-      >
-        Open camera AR
-      </button>
-    </div>
-    <p style={{ color: "#fff", padding: "10px 20px", fontSize: 13, margin: 0 }}>{arStatus}</p>
-  </main>;
+  if (loading) return <main className="santa-page">{snow}<div className="santa-loading">❄️ Preparing your Christmas surprise…</div></main>;
+  if (error || !store) return <main className="santa-page">{snow}<section className="santa-card"><div className="santa-brand">TETA2 · CHRISTMAS MAGIC</div><div className="santa-emoji">🎅🏻</div><h1>Սուրբ Ծննդյան անակնկալ</h1><p>{error || "This Christmas surprise is not available right now."}</p></section></main>;
 
-  return <main style={publicShell}>
-    <div style={{ ...panel, textAlign: "center", maxWidth: 420 }}>
-      <div style={{ fontSize: 12, letterSpacing: 3, color: "#82909e" }}>TETA2 · AR SHOWROOM</div>
-      <h1 style={{ fontSize: 28, margin: "16px 0 8px" }}>{store.name}</h1>
-      <p style={{ color: "#687787", lineHeight: 1.6 }}>
-        Open this store link on an AR-capable iPhone or Android phone to launch the camera-based experience.
-      </p>
-    </div>
+  const fallbackRequested = new URLSearchParams(window.location.search).has("ar-fallback");
+  return <main className="santa-page">
+    {snow}
+    <div className="santa-glow santa-glow-one" aria-hidden="true" />
+    <div className="santa-glow santa-glow-two" aria-hidden="true" />
+    <div className="santa-garland" aria-hidden="true"><span>✦</span><span>●</span><span>✧</span><span>●</span><span>✦</span><span>●</span><span>✧</span></div>
+    <section className="santa-card">
+      <div className="santa-brand"><span className="santa-brand-star">✦</span> TETA2 <span className="santa-brand-dot">·</span> CHRISTMAS MAGIC</div>
+      <div className="santa-scene" aria-hidden="true">
+        <div className="santa-tree santa-tree-left">🎄</div>
+        <div className="santa-character"><div className="santa-halo">✧</div><div className="santa-hat">🎅🏻</div><div className="santa-sparkle sparkle-a">✦</div><div className="santa-sparkle sparkle-b">✧</div></div>
+        <div className="santa-tree santa-tree-right">🎄</div>
+        <div className="santa-gift gift-left">🎁</div><div className="santa-gift gift-right">🎁</div>
+      </div>
+      <div className="santa-eyebrow">A LITTLE CHRISTMAS MAGIC IS WAITING</div>
+      <h1>Տես Ձմեռ Պապին<br /><em>և ստացիր քո նվերը</em></h1>
+      <p className="santa-description">Միացիր կախարդական ամանորյա արկածին։ Ձմեռ Պապը քեզ համար անակնկալ ունի։</p>
+      {fallbackRequested && <p className="santa-notice">Եթե AR-ը չբացվեց, ստուգիր՝ արդյոք այս սարքում տեղադրված և թարմացված են AR ծառայությունները։</p>}
+      {apple ? (
+        <a className="santa-cta" rel="ar" href={store.iphone_usdz_url}>
+          <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="" width="1" height="1" />
+          <span className="santa-cta-icon">🎁</span>
+          <span>Տես Ձմեռ Պապին և ստացիր քո նվերը</span>
+          <span className="santa-cta-arrow">→</span>
+        </a>
+      ) : android ? (
+        <a className="santa-cta" href={launchHref}>
+          <span className="santa-cta-icon">🎁</span>
+          <span>Տես Ձմեռ Պապին և ստացիր քո նվերը</span>
+          <span className="santa-cta-arrow">→</span>
+        </a>
+      ) : (
+        <div className="santa-cta santa-cta-disabled"><span className="santa-cta-icon">🎁</span><span>Բացիր այս հղումը iPhone-ով կամ Android-ով</span></div>
+      )}
+      <div className="santa-footnote"><span>❄</span> Ձմեռային հրաշքը սկսվում է մեկ հպումով <span>❄</span></div>
+    </section>
+    <div className="santa-bottom" aria-hidden="true"><span>✧</span> MAKE A WISH <span>✧</span></div>
   </main>;
 }
-
 function AdminConsole() {
   const [token, setToken] = useState("");
   const [sessionChecked, setSessionChecked] = useState(false);
