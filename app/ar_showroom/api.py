@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.rate_limit import sensitive_limit
 from app.database.sessions import control_session
 from app.ar_showroom.models import ARShowcaseStore
 
@@ -117,7 +118,7 @@ def serialize_store(row: ARShowcaseStore) -> dict:
     }
 
 
-@router.post("/admin/login")
+@router.post("/admin/login", dependencies=[Depends(sensitive_limit("ar-admin-login", 5, 60))])
 async def admin_login(payload: AdminLogin):
     settings = get_settings()
     expected_username = (settings.ar_admin_username or "").strip()
