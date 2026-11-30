@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import "@google/model-viewer";
 
 type Store = {
@@ -54,6 +54,8 @@ function PublicARStore({ slug }: { slug: string }) {
   const [store, setStore] = useState<Store | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [arStatus, setArStatus] = useState("Ready to start AR");
+  const viewerRef = useRef<any>(null);
 
   useEffect(() => {
     let live = true;
@@ -79,21 +81,49 @@ function PublicARStore({ slug }: { slug: string }) {
 
   if (android) return <main style={{ ...publicShell, padding: 0, display: "block", background: "#101820" }}>
     <header style={{ padding: "16px 20px", color: "#fff", fontWeight: 700 }}>{store.name}</header>
-    <ModelViewer
-      src={store.android_glb_url}
-      ios-src={store.iphone_usdz_url}
-      alt={`3D product model for ${store.name}`}
-      ar
-      ar-modes="scene-viewer webxr quick-look"
-      ar-scale="auto"
-      camera-controls
-      autoplay
-      shadow-intensity="1"
-      style={{ width: "100%", height: "calc(100vh - 64px)", background: "#f4f6f8" }}
-    />
-    <p style={{ color: "#fff", padding: "10px 20px", fontSize: 13 }}>
-      Tap the AR icon in the model viewer to open the camera and place the model.
-    </p>
+    <div style={{ position: "relative" }}>
+      <ModelViewer
+        ref={viewerRef}
+        src={store.android_glb_url}
+        alt={`3D product model for ${store.name}`}
+        ar
+        ar-modes="scene-viewer webxr"
+        ar-scale="auto"
+        camera-controls
+        autoplay
+        shadow-intensity="1"
+        style={{ width: "100%", height: "calc(100vh - 150px)", background: "#f4f6f8" }}
+        onArStatus={(event: any) => {
+          const status = event?.detail?.status;
+          if (status) setArStatus(status === "failed" ? "AR launch failed. Check browser permissions or AR service." : status);
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => {
+          const viewer = viewerRef.current;
+          if (!viewer) {
+            setArStatus("AR viewer is not ready yet.");
+            return;
+          }
+          setArStatus("Requesting camera-based AR…");
+          try {
+            viewer.activateAR();
+          } catch (error) {
+            setArStatus(error instanceof Error ? error.message : "Could not start AR.");
+          }
+        }}
+        style={{
+          position: "absolute", right: 18, bottom: 18, zIndex: 5,
+          border: 0, borderRadius: 999, padding: "14px 22px",
+          background: "#263d51", color: "#fff", fontWeight: 700,
+          boxShadow: "0 4px 18px rgba(0,0,0,.25)", cursor: "pointer"
+        }}
+      >
+        Open camera AR
+      </button>
+    </div>
+    <p style={{ color: "#fff", padding: "10px 20px", fontSize: 13, margin: 0 }}>{arStatus}</p>
   </main>;
 
   return <main style={publicShell}>
