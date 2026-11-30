@@ -11,7 +11,8 @@ const EMPTY: FormState = {
 const API = "/api/ar-showroom";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(API + path, {
+  const route = path.replace(/^\\/+/, "");
+  const response = await fetch(`${API}?path=${encodeURIComponent(route)}`, {
     ...init,
     credentials: "same-origin",
     cache: "no-store",
