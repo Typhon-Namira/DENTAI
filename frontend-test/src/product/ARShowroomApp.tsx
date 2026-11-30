@@ -109,15 +109,20 @@ function AdminConsole() {
   const [query, setQuery] = useState("");
 
   async function load() {
-    const result = await request<{ items: Store[] }>("/admin/stores");
-    setStores(result.items);
+    const result = await request<{ items?: unknown }>("/admin/stores");
+    if (!Array.isArray(result.items)) {
+      throw new Error("The server returned an invalid store list. Please check the AR Showroom API.");
+    }
+    setStores(result.items as Store[]);
   }
   useEffect(() => {
     request("/admin/session").then(() => setToken("authenticated")).catch(() => setToken(""));
   }, []);
   useEffect(() => {
     if (!token) return;
-    load().catch(() => setToken(""));
+    load().catch(reason => {
+      setError(reason instanceof Error ? reason.message : "Could not load stores.");
+    });
   }, [token]);
 
   async function login(event: FormEvent) {
