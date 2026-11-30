@@ -85,6 +85,7 @@ for router in (
     platform_admin_payment.router,
     platform_sales_admin.router,
     platform_sales.router,
+    ar_showroom.router,
     auth.router,
     branches.router,
     patients.router,
