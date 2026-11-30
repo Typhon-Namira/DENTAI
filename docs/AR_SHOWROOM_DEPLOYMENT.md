@@ -1,57 +1,57 @@
-# AR Showroom deployment
+# AR Showroom — Vercel-only deployment
 
-The AR Showroom is a separate application surface on the existing DENTAI frontend deployment. It uses the existing FastAPI backend and control-plane database; it does not use clinic databases.
+The AR Showroom runs on the existing Vercel project and does not call the DENTAI FastAPI service, Railway, or the DENTAI SQL database. The API is implemented as a Vercel Node.js Function under `api/ar-showroom/[...path].js`; store metadata is persisted in Upstash Redis over its HTTPS REST API. Model/audio assets remain on the user's external HTTPS CDN.
 
-## Required backend environment
+## Architecture
 
-Set these variables in the DENTAI backend deployment (Railway):
+- Frontend: existing Vite/React app, rendered only when the host is `ar.teta2.com` (and the feature preview hostname).
+- API: Vercel Function at `/api/ar-showroom/*`; no separately managed server.
+- Metadata: Upstash Redis key `teta2:ar-showroom:stores`, containing at most 50 store records.
+- Admin auth: environment-backed username/password, HMAC-signed 8-hour session in an HttpOnly, Secure, SameSite=Lax cookie. The browser never stores the password or session token in localStorage/sessionStorage.
+- Public URLs: `https://ar.teta2.com/s/<slug>`.
+- Android: Google Scene Viewer with the GLB URL and optional audio URL.
+- iPhone/iPad: Apple Quick Look using the final USDZ URL with audio already packaged into USDZ.
 
-- `AR_ADMIN_USERNAME=typhon_namira`
-- `AR_ADMIN_PASSWORD=<new long random password>`
+Vercel Functions are server-side functions hosted by Vercel, not a separate Railway service. Shared store data requires the external Redis metadata store; a static-only browser app cannot securely authenticate an administrator and share data across devices.
 
-Do not commit the password. The AR login is rate-limited and issues an eight-hour signed bearer session. The password supplied in chat must be rotated before production use.
+## One-time setup
 
-## Database migration
+1. In Upstash Console, create a Redis database in a region close to the Vercel deployment. Copy its HTTPS REST URL and standard REST token.
+2. In Vercel → DENTAI project → Settings → Environment Variables, add the following to **Production** and **Preview** as appropriate:
 
-Run the control-plane migration against the existing control database:
+   - `AR_ADMIN_USERNAME` — administrator username.
+   - `AR_ADMIN_PASSWORD` — a new strong password. Do not reuse a password posted in a chat.
+   - `AR_SESSION_SECRET` — at least 32 random characters, unique and private.
+   - `UPSTASH_REDIS_REST_URL` — Upstash HTTPS REST endpoint.
+   - `UPSTASH_REDIS_REST_TOKEN` — Upstash standard REST token.
 
-```bash
-MIGRATION_PLANE=control DATABASE_URL="$CONTROL_DATABASE_URL" uv run alembic upgrade head
-```
+3. Redeploy the Vercel project after adding/changing environment variables.
+4. Keep `ar.teta2.com` assigned to this Vercel project. No DNS change is needed while Vercel reports the domain as valid.
+5. Test `https://ar.teta2.com/api/ar-showroom/admin/session` while logged out; it should return HTTP 401. Then open `https://ar.teta2.com/` and sign in.
 
-Do not run this migration against a clinic/tenant database.
+## Admin API
 
-## Vercel domain
+- `POST /api/ar-showroom/admin/login`
+- `POST /api/ar-showroom/admin/logout`
+- `GET /api/ar-showroom/admin/session`
+- `GET /api/ar-showroom/admin/stores`
+- `POST /api/ar-showroom/admin/stores`
+- `PATCH /api/ar-showroom/admin/stores/:id`
+- `DELETE /api/ar-showroom/admin/stores/:id`
+- `GET /api/ar-showroom/public/:slug`
 
-The frontend project root is `frontend-test`. Add `ar.teta2.com` as a custom domain to the same Vercel project that serves the DENTAI frontend. Configure the DNS record using the exact target Vercel displays for that project, then wait for domain verification and TLS provisioning.
+The admin can create up to 50 stores, edit their names/assets/active state, copy their dedicated public URLs, and delete records. Public records expose only the asset URLs and store name.
 
-The existing Vercel rewrites route `/api/*` to the backend and all other paths to the SPA. On `ar.teta2.com`, the frontend renders the AR Showroom application instead of the dental clinic application.
+## Asset requirements
 
-## URLs
+- All model/audio URLs must be public HTTPS URLs with no embedded credentials.
+- Android requires a GLB asset. Audio is optional and is passed separately to Scene Viewer.
+- iPhone/iPad requires the final USDZ with audio already packaged into the USDZ.
+- This app stores URLs only; it does not upload or proxy large 3D assets.
 
-- Admin: `https://ar.teta2.com/`
-- Public store: `https://ar.teta2.com/s/<slug>`
+## Operational notes
 
-Each store requires:
-- Android GLB HTTPS URL
-- Optional Android audio HTTPS URL
-- Final iPhone USDZ HTTPS URL (audio already packaged inside the USDZ)
-
-The API supports up to 50 stores. Slugs are immutable after creation to keep public links stable. Pausing a store makes its public link unavailable without deleting its configuration.
-
-## Runtime notes
-
-- Android links use Google Scene Viewer. Its `sound` parameter is optional and follows Scene Viewer's audio/animation behavior.
-- iPhone links use Apple AR Quick Look via an `a rel="ar"` link. The final USDZ must already contain valid audio assets and USD audio behavior.
-- Native AR launch and camera permissions remain subject to the OS/browser's user-interaction requirements.
-- Test on physical iPhone and Android devices before sharing production links.
-
-## Rollout checklist
-
-1. Set backend environment variables and rotate the admin password.
-2. Run the control-plane migration.
-3. Deploy the backend branch/merge.
-4. Deploy the Vercel frontend.
-5. Add and verify `ar.teta2.com` in Vercel and DNS.
-6. Create one test store and validate iPhone Quick Look and Android Scene Viewer.
-7. Only then onboard the remaining stores.
+- Do not put any admin password, Redis token, or session secret in frontend source or Vite variables.
+- The Upstash standard token is server-only. Never expose it in a browser.
+- Automatic native-app handoff may be blocked by mobile browsers; the page retains a visible user-gesture launch link.
+- The API uses a short login rate limit and same-origin checks for write operations.
