@@ -151,7 +151,10 @@ function AdminConsole() {
     try { await request(`/admin/stores/${store.id}`, token, { method: "DELETE" }); await load(token); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Delete failed"); }
   }
-  const visible = stores.filter(s => `${s.name} ${s.slug}`.toLowerCase().includes(query.toLowerCase()));
+  const visibleSlots = Array.from({ length: 50 }, (_, index) => ({
+    slot: index + 1, store: stores[index] || null
+  })).filter(entry => !query || (entry.store &&
+    `${entry.store.name} ${entry.store.slug}`.toLowerCase().includes(query.toLowerCase())));
   const publicUrl = (slug: string) => `${window.location.origin}/s/${slug}`;
 
   if (!token) return <main style={publicShell}>
