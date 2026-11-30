@@ -56,7 +56,8 @@ import "./product/page-deck-v2-polish.css";
 prepareLocalizedPublicRoute();
 installCarePlanDateNormalizer();
 
-const isARSubdomain = window.location.hostname === "ar.teta2.com" ||\n  window.location.hostname.startsWith("dentai-git-feature-ar-showroom-admin-");
+const isARSubdomain = window.location.hostname === "ar.teta2.com" ||
+  window.location.hostname.startsWith("dentai-git-feature-ar-showroom-admin-");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
