@@ -13,6 +13,8 @@ const API = "/api/ar-showroom";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(API + path, {
     ...init,
+    credentials: "same-origin",
+    cache: "no-store",
     headers: {
       "Content-Type": "application/json",
       ...(init?.headers || {})
@@ -99,6 +101,7 @@ function PublicARStore({ slug }: { slug: string }) {
 
 function AdminConsole() {
   const [token, setToken] = useState("");
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [username, setUsername] = useState("typhon_namira");
   const [password, setPassword] = useState("");
   const [stores, setStores] = useState<Store[]>([]);
@@ -116,7 +119,12 @@ function AdminConsole() {
     setStores(result.items as Store[]);
   }
   useEffect(() => {
-    request("/admin/session").then(() => setToken("authenticated")).catch(() => setToken(""));
+    let active = true;
+    request<{ authenticated?: boolean }>("/admin/session")
+      .then(result => { if (active && result.authenticated === true) setToken("authenticated"); })
+      .catch(() => { if (active) setToken(""); })
+      .finally(() => { if (active) setSessionChecked(true); });
+    return () => { active = false; };
   }, []);
   useEffect(() => {
     if (!token) return;
@@ -169,6 +177,8 @@ function AdminConsole() {
   })).filter(entry => !query || (entry.store &&
     `${entry.store.name} ${entry.store.slug}`.toLowerCase().includes(query.toLowerCase())));
   const publicUrl = (slug: string) => `${window.location.origin}/s/${slug}`;
+
+  if (!sessionChecked) return <main style={publicShell}><div style={panel}>Checking administrator session…</div></main>;
 
   if (!token) return <main style={publicShell}>
     <form onSubmit={login} style={{ ...panel, width: "min(420px, 100%)" }}>
