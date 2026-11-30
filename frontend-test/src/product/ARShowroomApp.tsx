@@ -83,32 +83,9 @@ function PublicARStore({ slug }: { slug: string }) {
   }, [store, android, fallbackUrl]);
 
   useEffect(() => {
-    if (!store) return;
-    if (android && new URLSearchParams(window.location.search).get("ar_fallback") === "1") {
-      setArUnavailable(true);
-      setLaunchFailed(true);
-      return;
-    }
-    if (android && androidIntent) {
-      // Chrome handles this intent by handing the GLB to Google's native Scene Viewer.
-      // Keep a user-tappable fallback because some browsers block automatic app launches.
-      const timer = window.setTimeout(() => {
-        window.location.href = androidIntent;
-        window.setTimeout(() => setLaunchFailed(true), 1800);
-      }, 80);
-      return () => window.clearTimeout(timer);
-    }
-    if (apple) {
-      // Safari's rel="ar" link is the supported web entry point for AR Quick Look.
-      // The visible fallback link remains available if automatic hand-off is blocked.
-      const timer = window.setTimeout(() => {
-        document.getElementById("ar-quick-look-launch")?.click();
-        window.setTimeout(() => setLaunchFailed(true), 1800);
-      }, 150);
-      return () => window.clearTimeout(timer);
-    }
-    setLaunchFailed(true);
-  }, [store, android, apple, androidIntent]);
+    if (!store || !android) return;
+    if (new URLSearchParams(window.location.search).get("ar_fallback") === "1") setArUnavailable(true);
+  }, [store, android]);
 
   if (loading) return <main style={publicShell}><p>Preparing AR experience…</p></main>;
   if (error || !store) return <main style={publicShell}><h1>AR experience unavailable</h1><p>{error || "Store not found."}</p></main>;
@@ -125,16 +102,13 @@ function PublicARStore({ slug }: { slug: string }) {
   </main>;
 
   if (android) return <main style={publicShell}>
-    {arUnavailable ? <div style={{ ...panel, textAlign: "center", maxWidth: 380 }}>
-      <h2>AR is unavailable on this device</h2>
-      <p style={{ color: "#687787", lineHeight: 1.6 }}>
-        Google Play Services for AR (ARCore) may be missing, disabled, or out of date. Install or update it from Google Play, update the Google app, then reopen this store link in Chrome.
-      </p>
-    </div> : launchFailed && <div style={{ ...panel, textAlign: "center", maxWidth: 380 }}>
+    <div style={{ ...panel, textAlign: "center", maxWidth: 380 }}>
       <h2>{store.name}</h2>
-      <p style={{ color: "#687787", lineHeight: 1.6 }}>Tap once to open the native AR camera and place the animated model on a detected surface.</p>
-      <a href={androidIntent} style={primaryLink}>Open AR experience</a>
-    </div>}
+      <p style={{ color: "#687787", lineHeight: 1.6 }}>
+        {arUnavailable ? "The browser returned here instead of opening Scene Viewer. This does not prove the phone is unsupported. Open this link in Chrome and try again." : "Tap once to open the native AR camera and place the animated model on a detected surface."}
+      </p>
+      <a href={androidIntent} style={primaryLink}>Enter AR</a>
+    </div>
   </main>;
 
   return <main style={publicShell}>
