@@ -95,7 +95,16 @@ function normalizeCreate(input) {
   return { name, slug, android_glb_url, android_audio_url: android_audio_url || null, iphone_usdz_url,
     is_active: input.is_active !== false };
 }
-async function getStores() { return (await redis("GET", STORES_KEY)) || []; }
+async function getStores() {
+  const value = await redis("GET", STORES_KEY);
+  if (value == null || value === "") return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed;
+  }
+  throw new Error("Stored AR Showroom data is invalid.");
+}
 async function setStores(stores) { await redis("SET", STORES_KEY, JSON.stringify(stores)); }
 
 export default async function handler(req, res) {
