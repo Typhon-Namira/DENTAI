@@ -193,14 +193,18 @@ function AdminConsole() {
         <div style={{ overflowX: "auto", marginTop: 16 }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead><tr>{["Store", "Status", "Public URL", "Actions"].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
-            <tbody>{visible.map(store => <tr key={store.id}>
-              <td style={td}><strong>{store.name}</strong><div style={{ color: "#8793a0", marginTop: 4 }}>{store.slug}</div></td>
+            <tbody>{visibleSlots.map(({ slot, store }) => store ? <tr key={store.id}>
+              <td style={td}><strong>{String(slot).padStart(2, "0")} · {store.name}</strong><div style={{ color: "#8793a0", marginTop: 4 }}>{store.slug}</div></td>
               <td style={td}>{store.is_active ? "Active" : "Paused"}</td>
               <td style={td}><a href={publicUrl(store.slug)} target="_blank" rel="noreferrer" style={{ color: "#386f9b", overflowWrap: "anywhere" }}>{publicUrl(store.slug)}</a></td>
               <td style={td}><div style={{ display: "flex", gap: 6 }}><button style={smallButton} onClick={() => editStore(store)}>Edit</button><button style={smallButton} onClick={() => void navigator.clipboard.writeText(publicUrl(store.slug))}>Copy</button><button style={smallButton} onClick={() => void remove(store)}>Delete</button></div></td>
+            </tr> : <tr key={slot}>
+              <td style={td}><strong style={{ color: "#98a3ad" }}>{String(slot).padStart(2, "0")} · Available slot</strong></td>
+              <td style={td}>Not configured</td><td style={td}>—</td>
+              <td style={td}><button style={smallButton} onClick={() => { setEditing(null); setForm({ ...EMPTY, slug: `store-${String(slot).padStart(2, "0")}` }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Configure</button></td>
             </tr>)}</tbody>
           </table>
-          {visible.length === 0 && <p style={{ color: "#7b8793" }}>No stores yet. Add your first store.</p>}
+          {visibleSlots.length === 0 && <p style={{ color: "#7b8793" }}>No matching stores.</p>}
         </div>
       </section>
     </div>
