@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 
 const PREFIX = "teta2:ar-showroom";
 const STORES_KEY = PREFIX + ":stores";
-const COOKIE = "teta2_ar_session";
+const COOKIE = "teta2_ar_session_v2";
 const SESSION_SECONDS = 8 * 60 * 60;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -57,8 +57,9 @@ function validSession(req) {
     return payload.sub === env("AR_ADMIN_USERNAME") && payload.exp > Math.floor(Date.now()/1000);
   } catch { return false; }
 }
-function cookieHeader(token, maxAge = SESSION_SECONDS) {
-  return `${COOKIE}=${token}; Path=/api/ar-showroom; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+function cookieHeader(token, maxAge = SESSION_SECONDS, path = "/api/ar-showroom") {
+  const expiry = maxAge === 0 ? "; Expires=Thu, 01 Jan 1970 00:00:00 GMT" : "";
+  return `${COOKIE}=${token}; Path=${path}; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}${expiry}`;
 }
 function sameOrigin(req) {
   const origin = req.headers.origin;
@@ -133,7 +134,7 @@ export default async function handler(req, res) {
       return send(res, 200, { authenticated: true }, { "Set-Cookie": cookieHeader(issueSession(expectedUser)) });
     }
     if (path === "admin/logout" && method === "POST") {
-      return send(res, 200, { logged_out: true }, { "Set-Cookie": cookieHeader("", 0) });
+      return send(res, 200, { logged_out: true }, { "Set-Cookie": [cookieHeader("", 0), cookieHeader("", 0, "/")] });
     }
     if (path === "admin/session" && method === "GET") {
       return validSession(req) ? send(res, 200, { authenticated: true }) : fail(res, 401, "Administrator login is required.");
