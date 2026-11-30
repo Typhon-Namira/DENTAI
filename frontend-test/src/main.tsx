@@ -16,6 +16,7 @@ import { PageDeckSectionsV2 } from "./product/PageDeckSectionsV2";
 import { PatientDriveMount } from "./product/PatientDriveMount";
 import { PlatformAccessExperienceV2 } from "./product/PlatformAccessExperienceV2";
 import { PlatformAdminControlCenter } from "./product/PlatformAdminControlCenter";
+import { ARShowroomApp } from "./product/ARShowroomApp";
 import ProductApp from "./product/ProductApp";
 import { LocalizedPublicRouteBridge, prepareLocalizedPublicRoute } from "./product/publicLocaleRouting";
 import { PublicLocaleQualityGate } from "./product/PublicLocaleQualityGate";
@@ -55,33 +56,39 @@ import "./product/page-deck-v2-polish.css";
 prepareLocalizedPublicRoute();
 installCarePlanDateNormalizer();
 
+const isARSubdomain = window.location.hostname === "ar.teta2.com";
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <>
-      <LocalizedPublicRouteBridge />
-      <ProductApp />
-      <BookingExperience />
-      <PublicSeo />
-      <PublicSeoSemantics />
-      <SeoAuthorityContent />
-      <HomepageHeroFollowupAsset />
-      <HomepageEvidenceSections />
-      <PageDeckSectionsV2 />
-      <ArevikCofounder />
-      <CareExperienceEnhancer />
-      <CareGenerationContractPanel />
-      <ClinicalWorkspaceRedesign />
-      <PatientDriveMount />
-      <SettingsWorkspaceEnhancer />
-      <PlatformAccessExperienceV2 />
-      <PlatformAdminControlCenter />
-      <SalesManagerPortal />
-      <FreemiumCountryField />
-      <FreemiumPublicExperience />
-      <SubscriptionExperience />
-      <AllRolesAiRunAccess />
-      <PublicLocaleQualityGate />
-      <LegalLocaleQuality />
-    </>
+    {isARSubdomain ? (
+      <ARShowroomApp />
+    ) : (
+      <>
+        <LocalizedPublicRouteBridge />
+        <ProductApp />
+        <BookingExperience />
+        <PublicSeo />
+        <PublicSeoSemantics />
+        <SeoAuthorityContent />
+        <HomepageHeroFollowupAsset />
+        <HomepageEvidenceSections />
+        <PageDeckSectionsV2 />
+        <ArevikCofounder />
+        <CareExperienceEnhancer />
+        <CareGenerationContractPanel />
+        <ClinicalWorkspaceRedesign />
+        <PatientDriveMount />
+        <SettingsWorkspaceEnhancer />
+        <PlatformAccessExperienceV2 />
+        <PlatformAdminControlCenter />
+        <SalesManagerPortal />
+        <FreemiumCountryField />
+        <FreemiumPublicExperience />
+        <SubscriptionExperience />
+        <AllRolesAiRunAccess />
+        <PublicLocaleQualityGate />
+        <LegalLocaleQuality />
+      </>
+    )}
   </StrictMode>,
 );
