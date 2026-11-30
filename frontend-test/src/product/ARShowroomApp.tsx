@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import "@google/model-viewer";
 
 type Store = {
   id: string; name: string; slug: string; android_glb_url: string;
@@ -9,6 +10,7 @@ const EMPTY: FormState = {
   name: "", slug: "", android_glb_url: "", android_audio_url: "", iphone_usdz_url: "", is_active: true
 };
 const API = "/api/ar-showroom";
+const ModelViewer = "model-viewer" as any;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const route = path.startsWith("/") ? path.slice(1) : path;
@@ -68,20 +70,6 @@ function PublicARStore({ slug }: { slug: string }) {
   const android = isAndroid();
   const fallbackUrl = typeof window !== "undefined" ? window.location.href : "";
 
-  const androidIntent = useMemo(() => {
-    if (!store || !android) return "";
-    const params = new URLSearchParams({
-      mode: "ar_preferred",
-      title: store.name
-    });
-    if (store.android_audio_url) params.set("sound", store.android_audio_url);
-    const fallbackPage = new URL(fallbackUrl);
-    fallbackPage.searchParams.set("ar_fallback", "1");
-    const fallback = encodeURIComponent(fallbackPage.toString());
-    const file = encodeURIComponent(store.android_glb_url);
-    return `intent://arvr.google.com/scene-viewer/1.2? ${params.toString()}&file=${file}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`.replace("? ", "?")
-  }, [store, android, fallbackUrl]);
-
   useEffect(() => {
     if (!store || !android) return;
     if (new URLSearchParams(window.location.search).get("ar_fallback") === "1") setArUnavailable(true);
@@ -101,14 +89,23 @@ function PublicARStore({ slug }: { slug: string }) {
     </p>}
   </main>;
 
-  if (android) return <main style={publicShell}>
-    <div style={{ ...panel, textAlign: "center", maxWidth: 380 }}>
-      <h2>{store.name}</h2>
-      <p style={{ color: "#687787", lineHeight: 1.6 }}>
-        {arUnavailable ? "The browser returned here instead of opening Scene Viewer. This does not prove the phone is unsupported. Open this link in Chrome and try again." : "Tap once to open the native AR camera and place the animated model on a detected surface."}
-      </p>
-      <a href={androidIntent} style={primaryLink}>Enter AR</a>
-    </div>
+  if (android) return <main style={{ ...publicShell, padding: 0, display: "block", background: "#101820" }}>
+    <header style={{ padding: "16px 20px", color: "#fff", fontWeight: 700 }}>{store.name}</header>
+    <ModelViewer
+      src={store.android_glb_url}
+      ios-src={store.iphone_usdz_url}
+      alt={`3D product model for ${store.name}`}
+      ar
+      ar-modes="scene-viewer webxr quick-look"
+      ar-scale="auto"
+      camera-controls
+      autoplay
+      shadow-intensity="1"
+      style={{ width: "100%", height: "calc(100vh - 64px)", background: "#f4f6f8" }}
+    />
+    <p style={{ color: "#fff", padding: "10px 20px", fontSize: 13 }}>
+      Tap the AR icon in the model viewer to open the camera and place the model.
+    </p>
   </main>;
 
   return <main style={publicShell}>
