@@ -54,8 +54,6 @@ function PublicARStore({ slug }: { slug: string }) {
   const [store, setStore] = useState<Store | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [launchFailed, setLaunchFailed] = useState(false);
-  const [arUnavailable, setArUnavailable] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -68,13 +66,6 @@ function PublicARStore({ slug }: { slug: string }) {
 
   const apple = isApple();
   const android = isAndroid();
-  const fallbackUrl = typeof window !== "undefined" ? window.location.href : "";
-
-  useEffect(() => {
-    if (!store || !android) return;
-    if (new URLSearchParams(window.location.search).get("ar_fallback") === "1") setArUnavailable(true);
-  }, [store, android]);
-
   if (loading) return <main style={publicShell}><p>Preparing AR experience…</p></main>;
   if (error || !store) return <main style={publicShell}><h1>AR experience unavailable</h1><p>{error || "Store not found."}</p></main>;
 
@@ -84,9 +75,6 @@ function PublicARStore({ slug }: { slug: string }) {
       <img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="" width="1" height="1" />
       Open AR experience
     </a>
-    {launchFailed && <p style={{ ...panel, position: "absolute", bottom: 76, margin: 20 }}>
-      Tap “Open AR experience” if AR Quick Look did not open automatically.
-    </p>}
   </main>;
 
   if (android) return <main style={{ ...publicShell, padding: 0, display: "block", background: "#101820" }}>
