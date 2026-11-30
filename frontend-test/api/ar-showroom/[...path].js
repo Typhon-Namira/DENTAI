@@ -13,17 +13,18 @@ function send(res, status, body, headers = {}) {
 }
 function fail(res, status, message) { return send(res, status, { detail: message }); }
 function env(name) { return (process.env[name] || "").trim(); }
+function redisUrl() { return env("UPSTASH_REDIS_REST_URL") || env("KV_REST_API_URL"); }
+function redisToken() { return env("UPSTASH_REDIS_REST_TOKEN") || env("KV_REST_API_TOKEN"); }
 function configured() {
   return env("AR_ADMIN_USERNAME") && process.env.AR_ADMIN_PASSWORD &&
-    env("AR_SESSION_SECRET").length >= 32 && env("UPSTASH_REDIS_REST_URL") &&
-    env("UPSTASH_REDIS_REST_TOKEN");
+    env("AR_SESSION_SECRET").length >= 32 && redisUrl() && redisToken();
 }
 async function redis(command, ...args) {
-  const base = env("UPSTASH_REDIS_REST_URL").replace(/\/$/, "");
+  const base = redisUrl().replace(/\/$/, "");
   const response = await fetch(base, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${env("UPSTASH_REDIS_REST_TOKEN")}`,
+      Authorization: `Bearer ${redisToken()}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify([command, ...args])
