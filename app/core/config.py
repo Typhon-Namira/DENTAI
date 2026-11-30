@@ -58,8 +58,6 @@ class Settings(BaseSettings):
 
     # Platform administration and subscription onboarding.
     platform_admin_email: str | None = None
-    ar_admin_username: str | None = None
-    ar_admin_password: str | None = None
     platform_admin_password: str | None = None
     platform_admin_token: str | None = None
     platform_public_url: str = "https://www.teta2.com"
