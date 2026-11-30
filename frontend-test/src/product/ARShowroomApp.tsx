@@ -20,8 +20,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers || {})
     }
   });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body?.error?.message || body?.detail || "Request failed");
+  const raw = await response.text();
+  let body: any = {};
+  try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
+  if (!response.ok) {
+    const message = body?.error?.message || body?.detail || body?.message ||
+      (raw ? raw.slice(0, 240) : response.statusText) || "Unknown server error";
+    throw new Error(`API ${response.status}: ${message}`);
+  }
   return body as T;
 }
 function slugify(value: string) {
