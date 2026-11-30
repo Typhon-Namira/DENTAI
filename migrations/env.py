@@ -5,7 +5,7 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import app.database.control_models  # noqa: F401
-import app.database.models  # noqa: F401
+import app.database.models  # noqa: F401\nimport app.ar_showroom.models  # noqa: F401
 from app.database.base import Base
 
 
