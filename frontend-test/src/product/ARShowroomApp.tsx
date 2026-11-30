@@ -92,8 +92,8 @@ function PublicARStore({ slug }: { slug: string }) {
     {snowflakes.map((flake, i) => <i key={i} style={{ left: flake.left, animationDelay: flake.delay, animationDuration: flake.duration, width: flake.size, height: flake.size, opacity: flake.opacity }} />)}
   </div>;
 
-  if (loading) return <main className="santa-page">{snow}<div className="santa-loading">❄️ Preparing your Christmas surprise…</div></main>;
-  if (error || !store) return <main className="santa-page">{snow}<section className="santa-card"><div className="santa-brand">TETA2 · CHRISTMAS MAGIC</div><div className="santa-emoji">🎅🏻</div><h1>Սուրբ Ծննդյան անակնկալ</h1><p>{error || "This Christmas surprise is not available right now."}</p></section></main>;
+  if (loading) return <main className="santa-page">{snow}<div className="santa-loading">❄️ Preparing your Christmas surprise…</div><ChristmasStyles /></main>;
+  if (error || !store) return <main className="santa-page">{snow}<section className="santa-card"><div className="santa-brand">TETA2 · CHRISTMAS MAGIC</div><div className="santa-emoji">🎅🏻</div><h1>Սուրբ Ծննդյան անակնկալ</h1><p>{error || "This Christmas surprise is not available right now."}</p></section><ChristmasStyles /></main>;
 
   const fallbackRequested = new URLSearchParams(window.location.search).has("ar-fallback");
   return <main className="santa-page">
@@ -132,8 +132,34 @@ function PublicARStore({ slug }: { slug: string }) {
       <div className="santa-footnote"><span>❄</span> Ձմեռային հրաշքը սկսվում է մեկ հպումով <span>❄</span></div>
     </section>
     <div className="santa-bottom" aria-hidden="true"><span>✧</span> MAKE A WISH <span>✧</span></div>
+    <ChristmasStyles />
   </main>;
 }
+
+function ChristmasStyles() {
+  return <style>{`
+    .santa-page{position:relative;isolation:isolate;min-height:100svh;overflow:hidden;display:grid;place-items:center;padding:34px 18px 58px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 36%,#b92d42 0%,#86192e 46%,#4b0d20 100%);color:#fff;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    .santa-page:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.22;background-image:radial-gradient(#fff .7px,transparent .7px);background-size:23px 23px}
+    .santa-snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+    .santa-snow i{position:absolute;top:-24px;border-radius:50%;background:#fff;box-shadow:0 0 9px rgba(255,255,255,.75);animation:santa-fall linear infinite}
+    @keyframes santa-fall{0%{transform:translate3d(0,-5vh,0) rotate(0);opacity:0}10%{opacity:.9}90%{opacity:.8}100%{transform:translate3d(45px,110vh,0) rotate(260deg);opacity:0}}
+    .santa-glow{position:absolute;width:360px;height:360px;border-radius:50%;filter:blur(65px);pointer-events:none;z-index:0}.santa-glow-one{background:rgba(255,222,170,.18);top:-180px;left:-120px}.santa-glow-two{background:rgba(255,255,255,.12);right:-180px;bottom:-180px}
+    .santa-garland{position:absolute;z-index:1;top:0;left:0;right:0;height:42px;display:flex;justify-content:space-around;align-items:flex-start;color:#ffe8b0;font-size:19px;text-shadow:0 0 12px #ffd98c;opacity:.9}.santa-garland:before{content:"";position:absolute;left:-4%;right:-4%;top:-31px;height:54px;border-bottom:2px solid rgba(255,225,171,.55);border-radius:0 0 50% 50%}.santa-garland span:nth-child(2n){color:#fff;font-size:13px;margin-top:14px}
+    .santa-card{position:relative;z-index:2;width:min(100%,490px);box-sizing:border-box;text-align:center;padding:26px 30px 25px;border:1px solid rgba(255,255,255,.62);border-radius:30px;background:linear-gradient(155deg,rgba(255,255,255,.98),rgba(255,247,241,.95));color:#762035;box-shadow:0 28px 90px rgba(32,0,10,.38),inset 0 0 0 7px rgba(255,255,255,.42);animation:santa-appear .8s cubic-bezier(.2,.8,.2,1) both}
+    @keyframes santa-appear{from{opacity:0;transform:translateY(20px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+    .santa-brand{font-size:10px;letter-spacing:3px;font-weight:900;color:#a33a4d}.santa-brand-star{color:#d9a54b;font-size:14px}.santa-brand-dot{padding:0 5px;color:#d3a04a}
+    .santa-scene{height:206px;position:relative;display:flex;justify-content:center;align-items:center;margin:5px 0 0}.santa-character{position:relative;z-index:2;width:172px;height:172px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#fff 0%,#fff8ef 58%,rgba(255,235,218,0) 72%);animation:santa-float 3.4s ease-in-out infinite}
+    @keyframes santa-float{0%,100%{transform:translateY(2px)}50%{transform:translateY(-8px)}}.santa-hat{font-size:112px;line-height:1;filter:drop-shadow(0 8px 7px rgba(113,20,39,.17))}.santa-halo{position:absolute;top:2px;right:4px;font-size:36px;color:#d9a64e;animation:santa-twinkle 2s ease-in-out infinite}
+    @keyframes santa-twinkle{0%,100%{opacity:.55;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.12) rotate(18deg)}}
+    .santa-tree{position:absolute;bottom:23px;font-size:66px;filter:drop-shadow(0 6px 5px rgba(78,25,32,.12))}.santa-tree-left{left:2px;transform:rotate(-8deg)}.santa-tree-right{right:2px;transform:rotate(8deg)}.santa-gift{position:absolute;bottom:7px;font-size:38px;filter:drop-shadow(0 4px 4px rgba(78,25,32,.12))}.gift-left{left:75px;transform:rotate(-12deg)}.gift-right{right:75px;transform:rotate(10deg)}.santa-sparkle{position:absolute;color:#d7a24b;font-size:22px}.sparkle-a{left:-13px;top:34px}.sparkle-b{right:-14px;bottom:38px;font-size:27px}
+    .santa-eyebrow{font-size:9px;letter-spacing:2.1px;font-weight:900;color:#b47b50;margin-top:5px}.santa-card h1{font-family:Georgia,"Noto Serif Armenian",serif;font-size:clamp(27px,7vw,39px);line-height:1.35;letter-spacing:-.7px;margin:12px 0;color:#8d1831;font-weight:800}.santa-card h1 em{font-style:normal;color:#c33a4c}.santa-description{max-width:350px;margin:0 auto 22px;color:#8b6670;font-size:14px;line-height:1.8}
+    .santa-cta{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:12px 16px;box-sizing:border-box;border:1px solid #ffcf91;border-radius:17px;background:linear-gradient(180deg,#d94354 0%,#a91634 100%);color:#fff;text-decoration:none;font-size:14px;font-weight:850;line-height:1.45;box-shadow:0 8px 0 #79142b,0 14px 24px rgba(141,24,49,.22),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .18s ease,filter .18s ease;cursor:pointer;-webkit-tap-highlight-color:transparent}.santa-cta:active{transform:translateY(5px);box-shadow:0 3px 0 #79142b,0 8px 15px rgba(141,24,49,.2)}.santa-cta:hover{filter:brightness(1.08)}.santa-cta-icon{font-size:23px}.santa-cta-arrow{font-size:22px;margin-left:2px}.santa-cta-disabled{opacity:.8;cursor:default;box-shadow:0 6px 0 #79142b}
+    .santa-notice{margin:0 0 16px;padding:10px 12px;border-radius:10px;background:#fff0e8;color:#9b3547;font-size:12px;line-height:1.6}.santa-footnote{margin-top:22px;color:#b38b8d;font-size:10px;letter-spacing:.5px}.santa-footnote span{color:#d6a34c;padding:0 7px}.santa-bottom{position:absolute;bottom:18px;z-index:2;color:rgba(255,255,255,.72);font-size:9px;letter-spacing:3px}.santa-bottom span{color:#ffdfa2;padding:0 7px}.santa-loading{position:relative;z-index:2;padding:24px 30px;border-radius:18px;background:rgba(255,255,255,.95);color:#8d1831;font-weight:700;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+    @media(max-width:420px){.santa-page{padding:28px 14px 54px}.santa-card{padding:22px 19px 22px;border-radius:25px}.santa-scene{height:185px}.santa-character{width:150px;height:150px}.santa-hat{font-size:98px}.santa-tree{font-size:55px}.gift-left{left:48px}.gift-right{right:48px}.santa-cta{font-size:12.5px;gap:7px}}
+    @media(prefers-reduced-motion:reduce){.santa-snow i,.santa-character,.santa-halo,.santa-card{animation:none!important;transition:none!important}}
+  `}</style>;
+}
+
 function AdminConsole() {
   const [token, setToken] = useState("");
   const [sessionChecked, setSessionChecked] = useState(false);
