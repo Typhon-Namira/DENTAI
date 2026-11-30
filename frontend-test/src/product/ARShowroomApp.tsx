@@ -71,15 +71,15 @@ function PublicARStore({ slug }: { slug: string }) {
   const androidIntent = useMemo(() => {
     if (!store || !android) return "";
     const params = new URLSearchParams({
-      file: store.android_glb_url,
-      mode: "ar_only",
+      mode: "ar_preferred",
       title: store.name
     });
     if (store.android_audio_url) params.set("sound", store.android_audio_url);
     const fallbackPage = new URL(fallbackUrl);
     fallbackPage.searchParams.set("ar_fallback", "1");
     const fallback = encodeURIComponent(fallbackPage.toString());
-    return `intent://arvr.google.com/scene-viewer/1.0?${params.toString()}#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`
+    const file = encodeURIComponent(store.android_glb_url);
+    return `intent://arvr.google.com/scene-viewer/1.2? ${params.toString()}&file=${file}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`.replace("? ", "?")
   }, [store, android, fallbackUrl]);
 
   useEffect(() => {
