@@ -6,7 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.ar_showroom import api as ar_showroom\nfrom app.api.v1 import (
+from app.ar_showroom import api as ar_showroom
+from app.api.v1 import (
     administration,
     ai,
     auth,
