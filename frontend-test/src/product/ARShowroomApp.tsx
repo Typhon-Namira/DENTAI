@@ -75,12 +75,18 @@ function PublicARStore({ slug }: { slug: string }) {
       title: store.name
     });
     if (store.android_audio_url) params.set("sound", store.android_audio_url);
-    const fallback = encodeURIComponent(fallbackUrl);
-    return `intent://arvr.google.com/scene-viewer/1.0?${params.toString()}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+    const fallbackPage = new URL(fallbackUrl);
+    fallbackPage.searchParams.set("ar_fallback", "1");
+    const fallback = encodeURIComponent(fallbackPage.toString());
+    return `intent://arvr.google.com/scene-viewer/1.0?${params.toString()}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`
   }, [store, android, fallbackUrl]);
 
   useEffect(() => {
     if (!store) return;
+    if (android && new URLSearchParams(window.location.search).get("ar_fallback") === "1") {
+      setLaunchFailed(true);
+      return;
+    }
     if (android && androidIntent) {
       // Chrome handles this intent by handing the GLB to Google's native Scene Viewer.
       // Keep a user-tappable fallback because some browsers block automatic app launches.
