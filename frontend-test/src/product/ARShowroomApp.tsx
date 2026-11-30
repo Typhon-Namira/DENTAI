@@ -56,6 +56,7 @@ function PublicARStore({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(true);
   const viewerRef = useRef<any>(null);
   const [modelReady, setModelReady] = useState(false);
+  const [arMessage, setArMessage] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -70,9 +71,24 @@ function PublicARStore({ slug }: { slug: string }) {
   const android = isAndroid();
   const launchAR = () => {
     const viewer = viewerRef.current;
-    if (!viewer || !modelReady || !viewer.canActivateAR) return;
-    // Must run synchronously inside the real tap/click gesture.
-    void viewer.activateAR();
+    if (!viewer) {
+      setArMessage("AR ցուցադրիչը դեռ չի պատրաստվել։ Խնդրում ենք թարմացնել էջը։");
+      return;
+    }
+    // Call immediately in the user's tap handler; never await before this call.
+    try {
+      const activation = viewer.activateAR();
+      Promise.resolve(activation).catch((reason: unknown) => {
+        setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց բացել AR-ը։");
+      });
+      if (!viewer.canActivateAR) {
+        setArMessage("Սարքը դեռ չի հաստատել AR ռեժիմի հասանելիությունը։ Ստուգեք մոդելի բեռնումը և AR ծառայությունները։");
+      } else {
+        setArMessage("");
+      }
+    } catch (reason) {
+      setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց բացել AR-ը։");
+    }
   };
 
   const snowflakes = Array.from({ length: 34 }, (_, index) => ({
@@ -108,7 +124,7 @@ function PublicARStore({ slug }: { slug: string }) {
       <p className="santa-description">Միացիր կախարդական ամանորյա արկածին։ Ձմեռ Պապը քեզ համար անակնկալ ունի։</p>
       {fallbackRequested && <p className="santa-notice">Եթե AR-ը չբացվեց, ստուգիր՝ արդյոք այս սարքում տեղադրված և թարմացված են AR ծառայությունները։</p>}
       {(apple || android) ? (
-        <button type="button" className="santa-cta" onClick={launchAR} disabled={!modelReady}>
+        <button type="button" className="santa-cta" onClick={launchAR}>
           <span className="santa-cta-icon">🎁</span>
           <span>Տես Ձմեռ Պապին և ստացիր քո նվերը</span>
           <span className="santa-cta-arrow">→</span>
@@ -116,6 +132,7 @@ function PublicARStore({ slug }: { slug: string }) {
       ) : (
         <div className="santa-cta santa-cta-disabled"><span className="santa-cta-icon">🎁</span><span>Բացիր այս հղումը iPhone-ով կամ Android-ով</span></div>
       )}
+      {arMessage && <p className="santa-notice" role="status">{arMessage}</p>}
       <ModelViewer
         ref={viewerRef}
         src={store.android_glb_url}
@@ -125,7 +142,7 @@ function PublicARStore({ slug }: { slug: string }) {
         ar-scale="auto"
         camera-controls
         onLoad={() => setModelReady(true)}
-        style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", opacity: 0, pointerEvents: "none", zIndex: -1 }}
+        style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", opacity: 0.01, pointerEvents: "none", zIndex: 1 }}
       />
       <div className="santa-footnote"><span>❄</span> Ձմեռային հրաշքը սկսվում է մեկ հպումով <span>❄</span></div>
     </section>
