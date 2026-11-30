@@ -53,6 +53,7 @@ function PublicARStore({ slug }: { slug: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [launchFailed, setLaunchFailed] = useState(false);
+  const [arUnavailable, setArUnavailable] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -71,19 +72,20 @@ function PublicARStore({ slug }: { slug: string }) {
     if (!store || !android) return "";
     const params = new URLSearchParams({
       file: store.android_glb_url,
-      mode: "ar_preferred",
+      mode: "ar_only",
       title: store.name
     });
     if (store.android_audio_url) params.set("sound", store.android_audio_url);
     const fallbackPage = new URL(fallbackUrl);
     fallbackPage.searchParams.set("ar_fallback", "1");
     const fallback = encodeURIComponent(fallbackPage.toString());
-    return `intent://arvr.google.com/scene-viewer/1.0?${params.toString()}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`
+    return `intent://arvr.google.com/scene-viewer/1.0?${params.toString()}#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`
   }, [store, android, fallbackUrl]);
 
   useEffect(() => {
     if (!store) return;
     if (android && new URLSearchParams(window.location.search).get("ar_fallback") === "1") {
+      setArUnavailable(true);
       setLaunchFailed(true);
       return;
     }
@@ -123,9 +125,14 @@ function PublicARStore({ slug }: { slug: string }) {
   </main>;
 
   if (android) return <main style={publicShell}>
-    {launchFailed && <div style={{ ...panel, textAlign: "center", maxWidth: 380 }}>
+    {arUnavailable ? <div style={{ ...panel, textAlign: "center", maxWidth: 380 }}>
+      <h2>AR is unavailable on this device</h2>
+      <p style={{ color: "#687787", lineHeight: 1.6 }}>
+        Google Play Services for AR (ARCore) may be missing, disabled, or out of date. Install or update it from Google Play, update the Google app, then reopen this store link in Chrome.
+      </p>
+    </div> : launchFailed && <div style={{ ...panel, textAlign: "center", maxWidth: 380 }}>
       <h2>{store.name}</h2>
-      <p style={{ color: "#687787", lineHeight: 1.6 }}>If AR did not open automatically, tap below to launch the native AR viewer.</p>
+      <p style={{ color: "#687787", lineHeight: 1.6 }}>Tap once to open the native AR camera and place the animated model on a detected surface.</p>
       <a href={androidIntent} style={primaryLink}>Open AR experience</a>
     </div>}
   </main>;
