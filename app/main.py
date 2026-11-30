@@ -6,7 +6,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.ar_showroom import api as ar_showroom
 from app.api.v1 import (
     administration,
     ai,
@@ -86,7 +85,6 @@ for router in (
     platform_admin_payment.router,
     platform_sales_admin.router,
     platform_sales.router,
-    ar_showroom.router,
     auth.router,
     branches.router,
     patients.router,
