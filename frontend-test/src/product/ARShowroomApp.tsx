@@ -63,6 +63,7 @@ function PublicARStore({ slug }: { slug: string }) {
   const arSessionActiveRef = useRef(false);
   const pageWasHiddenDuringARRef = useRef(false);
   const animationPhaseRef = useRef<"greeting" | "dance" | null>(null);
+  const greetingCountRef = useRef(0);
   const danceLoopCountRef = useRef(0);
   const animationSwitchRef = useRef(0);
 
@@ -89,13 +90,20 @@ function PublicARStore({ slug }: { slug: string }) {
       setArMessage("فایل GLB باید هر دو انیمیشن Greeting و Dance Simple را داشته باشد.");
       return;
     }
+    greetingCountRef.current = 0;
     danceLoopCountRef.current = 0;
     animationPhaseRef.current = "greeting";
     void playSantaClip("Greeting", 1);
   };
   const handleSantaAnimationFinished = () => {
-    // Greeting is a one-shot clip. Dance completion is handled by loop events.
+    // Play the greeting three times before entering the existing ten-dance loop.
     if (animationPhaseRef.current === "greeting") {
+      greetingCountRef.current += 1;
+      if (greetingCountRef.current < 3) {
+        void playSantaClip("Greeting", 1);
+        return;
+      }
+      greetingCountRef.current = 0;
       danceLoopCountRef.current = 0;
       animationPhaseRef.current = "dance";
       void playSantaClip("Dance Simple", Infinity);
@@ -112,6 +120,7 @@ function PublicARStore({ slug }: { slug: string }) {
   };
   const stopSantaAnimationCycle = () => {
     animationPhaseRef.current = null;
+    greetingCountRef.current = 0;
     danceLoopCountRef.current = 0;
     animationSwitchRef.current += 1;
     viewerRef.current?.pause?.();
