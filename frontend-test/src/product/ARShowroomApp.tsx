@@ -62,6 +62,46 @@ function PublicARStore({ slug }: { slug: string }) {
   const arLaunchPendingRef = useRef(false);
   const arSessionActiveRef = useRef(false);
   const pageWasHiddenDuringARRef = useRef(false);
+  const animationPhaseRef = useRef<"greeting" | "dance" | null>(null);
+
+  // Run the shared Santa animation sequence on the in-page GLB renderer:
+  // one Greeting, followed by ten Dance Simple repetitions, then repeat.
+  const playSantaClip = async (name: string, repetitions: number) => {
+    const viewer = viewerRef.current;
+    if (!viewer?.loaded) return;
+    viewer.animationName = name;
+    // model-viewer updates animationName asynchronously through Lit.
+    if (viewer.updateComplete) await viewer.updateComplete;
+    if (viewerRef.current !== viewer || !viewer.loaded ||
+        animationPhaseRef.current === null) return;
+    viewer.currentTime = 0;
+    viewer.play({ repetitions });
+  };
+  const startSantaAnimationCycle = () => {
+    const viewer = viewerRef.current;
+    if (!viewer?.loaded) return;
+    const clips: string[] = viewer.availableAnimations || [];
+    if (!clips.includes("Greeting") || !clips.includes("Dance Simple")) {
+      animationPhaseRef.current = null;
+      setArMessage("فایل GLB باید هر دو انیمیشن Greeting و Dance Simple را داشته باشد.");
+      return;
+    }
+    animationPhaseRef.current = "greeting";
+    void playSantaClip("Greeting", 1);
+  };
+  const handleSantaAnimationFinished = () => {
+    if (animationPhaseRef.current === "greeting") {
+      animationPhaseRef.current = "dance";
+      void playSantaClip("Dance Simple", 10);
+    } else if (animationPhaseRef.current === "dance") {
+      animationPhaseRef.current = "greeting";
+      void playSantaClip("Greeting", 1);
+    }
+  };
+  const stopSantaAnimationCycle = () => {
+    animationPhaseRef.current = null;
+    viewerRef.current?.pause?.();
+  };
   const stopArAudio = () => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -136,10 +176,12 @@ function PublicARStore({ slug }: { slug: string }) {
       setArReady(false);
       setModelError(message || "Մոդելը չբեռնվեց։ Ստուգիր GLB/USDZ հղումը և ֆայլի հասանելիությունը։");
     };
+    const handleAnimationFinished = () => handleSantaAnimationFinished();
     const handleArStatus = (event: Event) => {
       const status = String((event as CustomEvent).detail?.status || viewer.getAttribute("ar-status") || "");
       setArStatus(status);
       if (status === "failed") {
+        stopSantaAnimationCycle();
         stopArAudio();
         arLaunchPendingRef.current = false;
         arSessionActiveRef.current = false;
@@ -147,7 +189,11 @@ function PublicARStore({ slug }: { slug: string }) {
       } else if (status === "session-started" || status === "object-placed") {
         arSessionActiveRef.current = true;
         setArMessage("");
+        if (!apple && status === "session-started" && animationPhaseRef.current === null) {
+          startSantaAnimationCycle();
+        }
       } else if (status === "not-presenting" || status === "session-ended") {
+        stopSantaAnimationCycle();
         if (arSessionActiveRef.current || arLaunchPendingRef.current) stopArAudio();
         arLaunchPendingRef.current = false;
         arSessionActiveRef.current = false;
@@ -157,6 +203,7 @@ function PublicARStore({ slug }: { slug: string }) {
     viewer.addEventListener("load", handleLoad);
     viewer.addEventListener("error", handleError);
     viewer.addEventListener("ar-status", handleArStatus);
+    viewer.addEventListener("finished", handleAnimationFinished);
     refreshReadiness();
 
     return () => {
@@ -165,6 +212,8 @@ function PublicARStore({ slug }: { slug: string }) {
       viewer.removeEventListener("load", handleLoad);
       viewer.removeEventListener("error", handleError);
       viewer.removeEventListener("ar-status", handleArStatus);
+      viewer.removeEventListener("finished", handleAnimationFinished);
+      stopSantaAnimationCycle();
     };
   }, [store?.android_glb_url, store?.iphone_usdz_url, apple]);
 
