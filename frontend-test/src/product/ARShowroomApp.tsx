@@ -283,6 +283,11 @@ function PublicARStore({ slug }: { slug: string }) {
         pageWasHiddenDuringARRef.current = true;
       }
     };
+    const handlePageHide = () => {
+      if (arLaunchPendingRef.current || arSessionActiveRef.current) {
+        pageWasHiddenDuringARRef.current = true;
+      }
+    };
     const stopAudioOnReturn = () => {
       if (!pageWasHiddenDuringARRef.current) return;
       stopArAudio();
@@ -292,11 +297,13 @@ function PublicARStore({ slug }: { slug: string }) {
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("pageshow", stopAudioOnReturn);
+    window.addEventListener("pagehide", handlePageHide);
     window.addEventListener("focus", stopAudioOnReturn);
     window.addEventListener("blur", handleWindowBlur);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pageshow", stopAudioOnReturn);
+      window.removeEventListener("pagehide", handlePageHide);
       window.removeEventListener("focus", stopAudioOnReturn);
       window.removeEventListener("blur", handleWindowBlur);
       stopArAudio();
