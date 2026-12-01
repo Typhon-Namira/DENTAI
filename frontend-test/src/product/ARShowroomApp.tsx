@@ -254,12 +254,14 @@ function PublicARStore({ slug }: { slug: string }) {
     }
   };
 
-  const snowflakes = Array.from({ length: 72 }, (_, index) => ({
-    left: ((index * 37 + 7) % 100) + "%",
-    delay: (-((index * 13) % 24)) + "s",
-    duration: (10 + ((index * 7) % 15)) + "s",
-    size: (3 + ((index * 11) % 7)) + "px",
-    opacity: 0.28 + ((index * 17) % 65) / 100
+  // A calmer, evenly distributed snowfall: fewer flakes, slower fall,
+  // and only a very small sideways drift so the background stays readable.
+  const snowflakes = Array.from({ length: 34 }, (_, index) => ({
+    left: ((index * 53 + 11) % 100) + "%",
+    delay: (-((index * 17) % 28)) + "s",
+    duration: (18 + ((index * 5) % 12)) + "s",
+    size: (2 + ((index * 7) % 4)) + "px",
+    opacity: 0.22 + ((index * 11) % 28) / 100
   }));
   const snow = <div className="santa-snow" aria-hidden="true">
     {snowflakes.map((flake, i) => <i key={i} style={{ left: flake.left, animationDelay: flake.delay, animationDuration: flake.duration, width: flake.size, height: flake.size, opacity: flake.opacity }} />)}
@@ -327,14 +329,14 @@ function ChristmasStyles() {
   return <style>{`
     @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Noto+Serif+Armenian:wght@500;600;700;800&display=swap');
     .santa-page{position:relative;isolation:isolate;min-height:100svh;overflow:hidden;display:grid;place-items:center;padding:34px 18px 58px;box-sizing:border-box;background:#071421;color:#fff;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-    .santa-photo{position:absolute;inset:0;z-index:-3;background-image:url("https://images.unsplash.com/photo-1546183091-e34b29738956?auto=format&fit=crop&fm=jpg&q=85&w=2400");background-size:cover;background-position:center 35%;transform:scale(1.025);animation:santa-photo-arrive 1.5s ease-out both}
-    .santa-photo-shade{position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(3,13,24,.58) 0%,rgba(6,17,29,.34) 30%,rgba(4,13,23,.67) 67%,rgba(2,10,19,.9) 100%),linear-gradient(90deg,rgba(3,12,22,.48),transparent 70%)}
+    .santa-photo{position:absolute;inset:0;z-index:-3;background-image:url("https://images.unsplash.com/photo-1546183091-e34b29738956?auto=format&fit=crop&fm=jpg&q=90&w=2400");background-size:cover;background-position:center 28%;transform:scale(1.015);animation:santa-photo-arrive 1.5s ease-out both}
+    .santa-photo-shade{position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(3,13,24,.12) 0%,rgba(6,17,29,.08) 30%,rgba(4,13,23,.24) 68%,rgba(2,10,19,.48) 100%),linear-gradient(90deg,rgba(3,12,22,.12),transparent 75%)}
     @keyframes santa-photo-arrive{from{transform:scale(1.09);filter:blur(3px)}to{transform:scale(1.025);filter:blur(0)}}
     .santa-snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3}
-    .santa-snow i{position:absolute;top:-24px;border-radius:50%;background:#fff;box-shadow:0 0 9px rgba(255,255,255,.8),0 0 18px rgba(207,231,255,.3);animation:santa-fall linear infinite}
-    @keyframes santa-fall{0%{transform:translate3d(0,-5vh,0) rotate(0);opacity:0}10%{opacity:.9}90%{opacity:.8}100%{transform:translate3d(45px,110vh,0) rotate(260deg);opacity:0}}
+    .santa-snow i{position:absolute;top:-24px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 0 5px rgba(255,255,255,.55);animation:santa-fall linear infinite;will-change:transform}
+    @keyframes santa-fall{0%{transform:translate3d(0,-5vh,0);opacity:0}12%{opacity:.58}88%{opacity:.48}100%{transform:translate3d(9px,110vh,0);opacity:0}}
     .santa-light{position:absolute;width:360px;height:360px;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:-1}.santa-light-one{background:rgba(220,42,57,.25);top:-180px;left:-120px}.santa-light-two{background:rgba(255,193,105,.18);right:-180px;bottom:-180px}
-    .santa-card{position:relative;z-index:2;width:min(100%,590px);box-sizing:border-box;text-align:center;padding:clamp(26px,5vw,48px) clamp(22px,6vw,54px) 30px;border:1px solid rgba(255,255,255,.35);border-radius:30px;background:linear-gradient(145deg,rgba(9,24,39,.66),rgba(8,18,30,.48));backdrop-filter:blur(16px) saturate(125%);-webkit-backdrop-filter:blur(16px) saturate(125%);box-shadow:0 28px 90px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22);animation:santa-appear .85s cubic-bezier(.2,.8,.2,1) both}
+    .santa-card{position:relative;z-index:2;width:min(100%,590px);box-sizing:border-box;text-align:center;padding:clamp(26px,5vw,48px) clamp(22px,6vw,54px) 30px;border:1px solid rgba(255,255,255,.52);border-radius:30px;background:linear-gradient(145deg,rgba(10,26,39,.30),rgba(8,18,30,.22));backdrop-filter:blur(5px) saturate(110%);-webkit-backdrop-filter:blur(5px) saturate(110%);box-shadow:0 18px 55px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.3);animation:santa-appear .85s cubic-bezier(.2,.8,.2,1) both}
     @keyframes santa-appear{from{opacity:0;transform:translateY(20px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
     .santa-brand{font-size:10px;letter-spacing:4px;font-weight:900;color:#f8dfb4;text-shadow:0 2px 12px rgba(0,0,0,.35)}.santa-brand-star{color:#f3c77f;font-size:14px}.santa-brand-dot{padding:0 5px;color:#f3c77f}
     .santa-store-kicker{margin-top:28px;color:#f2d7ae;font-size:10px;font-weight:800;letter-spacing:3.5px;text-transform:uppercase}
@@ -355,7 +357,7 @@ function ChristmasStyles() {
     .santa-footnote{margin-top:24px;color:rgba(255,232,198,.8);font-size:9px;font-weight:800;letter-spacing:2.8px}.santa-footnote span{color:#f4d49a;padding:0 8px}
     .santa-bottom{position:absolute;bottom:17px;z-index:2;color:rgba(255,255,255,.76);font-size:9px;letter-spacing:3px;text-shadow:0 2px 10px #000}
     .santa-loading{position:relative;z-index:4;padding:24px 30px;border-radius:18px;background:rgba(8,18,30,.85);color:#fff;font-weight:700;backdrop-filter:blur(12px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
-    @media(max-width:520px){.santa-page{padding:22px 13px 48px}.santa-card{padding:26px 20px 24px;border-radius:24px}.santa-store-kicker{margin-top:24px;letter-spacing:2.5px;font-size:9px}.santa-store-name{font-size:clamp(38px,10vw,54px)}.santa-card h1{font-size:clamp(25px,7vw,34px)}.santa-description{line-height:1.85}.santa-cta{min-height:60px;padding:13px 12px}.santa-bottom{font-size:8px;letter-spacing:2px}}
+    @media(max-width:520px){.santa-page{padding:18px 13px 46px}.santa-photo{background-position:58% center}.santa-photo-shade{background:linear-gradient(180deg,rgba(3,13,24,.04) 0%,rgba(6,17,29,.04) 35%,rgba(4,13,23,.18) 72%,rgba(2,10,19,.38) 100%)}.santa-card{padding:24px 19px 22px;border-radius:24px;background:linear-gradient(145deg,rgba(8,22,34,.24),rgba(8,18,30,.16));backdrop-filter:blur(3px) saturate(108%);-webkit-backdrop-filter:blur(3px) saturate(108%)}.santa-store-kicker{margin-top:22px;letter-spacing:2.5px;font-size:9px}.santa-store-name{font-size:clamp(38px,10vw,54px)}.santa-card h1{font-size:clamp(25px,7vw,34px)}.santa-description{line-height:1.85}.santa-cta{min-height:60px;padding:13px 12px}.santa-bottom{font-size:8px;letter-spacing:2px}}
     @media(prefers-reduced-motion:reduce){.santa-snow i,.santa-card,.santa-photo{animation:none!important;transition:none!important}}
   `}</style>;
 }
