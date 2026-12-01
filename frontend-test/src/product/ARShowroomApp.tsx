@@ -63,17 +63,20 @@ function PublicARStore({ slug }: { slug: string }) {
   const arSessionActiveRef = useRef(false);
   const pageWasHiddenDuringARRef = useRef(false);
   const animationPhaseRef = useRef<"greeting" | "dance" | null>(null);
+  const danceLoopCountRef = useRef(0);
+  const animationSwitchRef = useRef(0);
 
-  // Run the shared Santa animation sequence on the in-page GLB renderer:
-  // one Greeting, followed by ten Dance Simple repetitions, then repeat.
+  // Keep the GLB animation sequence deterministic. Dance runs continuously;
+  // the model-viewer loop event counts complete cycles and switches after 10.
   const playSantaClip = async (name: string, repetitions: number) => {
     const viewer = viewerRef.current;
     if (!viewer?.loaded) return;
+    const switchId = ++animationSwitchRef.current;
     viewer.animationName = name;
-    // model-viewer updates animationName asynchronously through Lit.
     if (viewer.updateComplete) await viewer.updateComplete;
     if (viewerRef.current !== viewer || !viewer.loaded ||
-        animationPhaseRef.current === null) return;
+        animationPhaseRef.current === null ||
+        animationSwitchRef.current !== switchId) return;
     viewer.currentTime = 0;
     viewer.play({ repetitions });
   };
@@ -86,20 +89,31 @@ function PublicARStore({ slug }: { slug: string }) {
       setArMessage("فایل GLB باید هر دو انیمیشن Greeting و Dance Simple را داشته باشد.");
       return;
     }
+    danceLoopCountRef.current = 0;
     animationPhaseRef.current = "greeting";
     void playSantaClip("Greeting", 1);
   };
   const handleSantaAnimationFinished = () => {
+    // Greeting is a one-shot clip. Dance completion is handled by loop events.
     if (animationPhaseRef.current === "greeting") {
+      danceLoopCountRef.current = 0;
       animationPhaseRef.current = "dance";
-      void playSantaClip("Dance Simple", 10);
-    } else if (animationPhaseRef.current === "dance") {
+      void playSantaClip("Dance Simple", Infinity);
+    }
+  };
+  const handleSantaAnimationLoop = () => {
+    if (animationPhaseRef.current !== "dance") return;
+    danceLoopCountRef.current += 1;
+    if (danceLoopCountRef.current >= 10) {
+      danceLoopCountRef.current = 0;
       animationPhaseRef.current = "greeting";
       void playSantaClip("Greeting", 1);
     }
   };
   const stopSantaAnimationCycle = () => {
     animationPhaseRef.current = null;
+    danceLoopCountRef.current = 0;
+    animationSwitchRef.current += 1;
     viewerRef.current?.pause?.();
   };
   const stopArAudio = () => {
@@ -177,6 +191,7 @@ function PublicARStore({ slug }: { slug: string }) {
       setModelError(message || "Մոդելը չբեռնվեց։ Ստուգիր GLB/USDZ հղումը և ֆայլի հասանելիությունը։");
     };
     const handleAnimationFinished = () => handleSantaAnimationFinished();
+    const handleAnimationLoop = () => handleSantaAnimationLoop();
     const handleArStatus = (event: Event) => {
       const status = String((event as CustomEvent).detail?.status || viewer.getAttribute("ar-status") || "");
       setArStatus(status);
@@ -204,6 +219,7 @@ function PublicARStore({ slug }: { slug: string }) {
     viewer.addEventListener("error", handleError);
     viewer.addEventListener("ar-status", handleArStatus);
     viewer.addEventListener("finished", handleAnimationFinished);
+    viewer.addEventListener("loop", handleAnimationLoop);
     refreshReadiness();
 
     return () => {
@@ -213,6 +229,7 @@ function PublicARStore({ slug }: { slug: string }) {
       viewer.removeEventListener("error", handleError);
       viewer.removeEventListener("ar-status", handleArStatus);
       viewer.removeEventListener("finished", handleAnimationFinished);
+      viewer.removeEventListener("loop", handleAnimationLoop);
       stopSantaAnimationCycle();
     };
   }, [store?.android_glb_url, store?.iphone_usdz_url, apple]);
