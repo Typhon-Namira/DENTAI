@@ -59,6 +59,15 @@ function PublicARStore({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(true);
   const viewerRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const arLaunchPendingRef = useRef(false);
+  const arSessionActiveRef = useRef(false);
+  const pageWasHiddenDuringARRef = useRef(false);
+  const stopArAudio = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.pause();
+    try { audio.currentTime = 0; } catch { /* Ignore media reset errors. */ }
+  };
   const [modelReady, setModelReady] = useState(false);
   const [arReady, setArReady] = useState(false);
   const [arMessage, setArMessage] = useState("");
@@ -131,9 +140,17 @@ function PublicARStore({ slug }: { slug: string }) {
       const status = String((event as CustomEvent).detail?.status || viewer.getAttribute("ar-status") || "");
       setArStatus(status);
       if (status === "failed") {
+        stopArAudio();
+        arLaunchPendingRef.current = false;
+        arSessionActiveRef.current = false;
         setArMessage("AR-ը չհաջողվեց գործարկել։ Ստուգիր թույլտվությունները, AR ծառայությունները և մոդելի համատեղելիությունը։");
       } else if (status === "session-started" || status === "object-placed") {
+        arSessionActiveRef.current = true;
         setArMessage("");
+      } else if (status === "not-presenting" || status === "session-ended") {
+        if (arSessionActiveRef.current || arLaunchPendingRef.current) stopArAudio();
+        arLaunchPendingRef.current = false;
+        arSessionActiveRef.current = false;
       }
     };
 
@@ -150,6 +167,40 @@ function PublicARStore({ slug }: { slug: string }) {
       viewer.removeEventListener("ar-status", handleArStatus);
     };
   }, [store?.android_glb_url, store?.iphone_usdz_url, apple]);
+
+  // Native AR viewers can temporarily background this page. Stop audio when
+  // the user returns from the AR app, and also handle WebXR session end events.
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        if (arLaunchPendingRef.current || arSessionActiveRef.current) {
+          pageWasHiddenDuringARRef.current = true;
+        }
+        return;
+      }
+      if (document.visibilityState === "visible" && pageWasHiddenDuringARRef.current) {
+        stopArAudio();
+        pageWasHiddenDuringARRef.current = false;
+        arLaunchPendingRef.current = false;
+        arSessionActiveRef.current = false;
+      }
+    };
+    const handlePageShow = () => {
+      if (pageWasHiddenDuringARRef.current) {
+        stopArAudio();
+        pageWasHiddenDuringARRef.current = false;
+        arLaunchPendingRef.current = false;
+        arSessionActiveRef.current = false;
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pageshow", handlePageShow);
+      stopArAudio();
+    };
+  }, []);
 
   // Keep activateAR() synchronous with the tap to preserve the browser gesture.
   const launchAR = () => {
@@ -168,6 +219,9 @@ function PublicARStore({ slug }: { slug: string }) {
     }
     try {
       setArMessage("");
+      arLaunchPendingRef.current = true;
+      arSessionActiveRef.current = false;
+      pageWasHiddenDuringARRef.current = false;
 
       // Start the test/assigned audio directly from the same tap as AR.
       // Do not await play(): activateAR() must remain synchronous to retain
