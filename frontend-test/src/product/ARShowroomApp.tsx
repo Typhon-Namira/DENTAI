@@ -11,6 +11,9 @@ const EMPTY: FormState = {
 };
 const API = "/api/ar-showroom";
 const ModelViewer = "model-viewer" as any;
+// Temporary CC0 Christmas bell test sound. A store-specific URL from the admin
+// panel takes precedence; replace this fallback when the final voice track is ready.
+const TEST_AUDIO_URL = "https://sfxmint.com/dl/bell-toll-11.mp3";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const route = path.startsWith("/") ? path.slice(1) : path;
@@ -55,6 +58,7 @@ function PublicARStore({ slug }: { slug: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const viewerRef = useRef<any>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [modelReady, setModelReady] = useState(false);
   const [arReady, setArReady] = useState(false);
   const [arMessage, setArMessage] = useState("");
@@ -164,6 +168,27 @@ function PublicARStore({ slug }: { slug: string }) {
     }
     try {
       setArMessage("");
+
+      // Start the test/assigned audio directly from the same tap as AR.
+      // Do not await play(): activateAR() must remain synchronous to retain
+      // the browser's user-gesture permission.
+      const audioUrl = store?.android_audio_url?.trim() || TEST_AUDIO_URL;
+      try {
+        if (!audioRef.current) audioRef.current = new Audio();
+        const audio = audioRef.current;
+        if (audio.src !== new URL(audioUrl, window.location.href).href) {
+          audio.src = audioUrl;
+        }
+        audio.preload = "auto";
+        audio.loop = false;
+        audio.currentTime = 0;
+        void audio.play().catch(() => {
+          setArMessage("AR-ը բացվում է, բայց ձայնը չհաջողվեց սկսել։ Ստուգիր Audio URL-ը և ձայնի հասանելիությունը։");
+        });
+      } catch {
+        setArMessage("AR-ը բացվում է, բայց ձայնային ֆայլը հասանելի չէ։");
+      }
+
       const activation = viewer.activateAR();
       if (activation && typeof activation.catch === "function") {
         activation.catch((reason: unknown) => {
