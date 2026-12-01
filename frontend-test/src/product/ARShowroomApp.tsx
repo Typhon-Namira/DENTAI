@@ -268,7 +268,7 @@ function PublicARStore({ slug }: { slug: string }) {
   </div>;
 
   if (loading) return <main className="santa-page">{snow}<div className="santa-loading">Պատրաստում ենք Ձեր ամանորյա անակնկալը…</div><ChristmasStyles /></main>;
-  if (error || !store) return <main className="santa-page">{snow}<section className="santa-card"><div className="santa-brand">TETA2 · CHRISTMAS MAGIC</div><h1>Սուրբ Ծննդյան անակնկալ</h1><p>{error || "This AR link is unavailable right now."}</p></section><ChristmasStyles /></main>;
+  if (error || !store) return <main className="santa-page">{snow}<section className="santa-card"><div className="santa-brand">AREV · CHRISTMAS MAGIC</div><h1>Սուրբ Ծննդյան անակնկալ</h1><p>{error || "This AR link is unavailable right now."}</p></section><ChristmasStyles /></main>;
 
   const arModes = apple ? "quick-look" : "webxr scene-viewer";
   return <main className="santa-page">
@@ -278,7 +278,7 @@ function PublicARStore({ slug }: { slug: string }) {
     <div className="santa-light santa-light-one" aria-hidden="true" />
     <div className="santa-light santa-light-two" aria-hidden="true" />
     <section className="santa-card">
-      <div className="santa-brand"><span className="santa-brand-star">✦</span> TETA2 <span className="santa-brand-dot">·</span> CHRISTMAS MAGIC</div>
+      <div className="santa-brand"><span className="santa-brand-star">✦</span> AREV <span className="santa-brand-dot">·</span> CHRISTMAS MAGIC</div>
       <div className="santa-store-kicker">A CHRISTMAS SURPRISE FROM</div>
       <h2 className="santa-store-name">{store.name}</h2>
       <div className="santa-divider"><span>✧</span></div>
