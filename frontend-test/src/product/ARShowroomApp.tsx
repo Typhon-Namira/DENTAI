@@ -335,14 +335,14 @@ function PublicARStore({ slug }: { slug: string }) {
           setArMessage("فایل USDZ آیفون برای این فروشگاه تنظیم نشده است.");
           return;
         }
-        // Quick Look opens outside the page's rendering context. Start the
-        // store's external audio synchronously in this tap, then stop it as
-        // soon as Safari becomes active again after AR is dismissed.
-        arLaunchPendingRef.current = true;
+        // iPhone Quick Look owns its native AR presentation. Do not start
+        // external Safari audio here: iOS suspends it during the Quick Look
+        // handoff, which causes a brief sound before it cuts out.
+        stopArAudio();
+        arLaunchPendingRef.current = false;
         arSessionActiveRef.current = false;
         pageWasHiddenDuringARRef.current = false;
         setArMessage("");
-        startArAudio();
 
         const quickLookLink = document.createElement("a");
         quickLookLink.setAttribute("rel", "ar");
@@ -591,7 +591,7 @@ function AdminConsole() {
         <label style={fieldLabel}>Store name<input style={field} value={form.name} onChange={e => setForm(v => ({ ...v, name: e.target.value, slug: editing ? v.slug : slugify(e.target.value) }))} required minLength={2} /></label>
         <label style={fieldLabel}>Public slug<input style={field} value={form.slug} disabled={!!editing} onChange={e => setForm(v => ({ ...v, slug: slugify(e.target.value) }))} required /></label>
         <label style={fieldLabel}>Android · GLB URL<input style={field} type="url" placeholder="https://cdn.example.com/model.glb" value={form.android_glb_url} onChange={e => setForm(v => ({ ...v, android_glb_url: e.target.value }))} required /></label>
-        <label style={fieldLabel}>AR · Audio URL (optional, Android + iPhone)<input style={field} type="url" placeholder="https://cdn.example.com/audio.mp3" value={form.ar_audio_url || ""} onChange={e => setForm(v => ({ ...v, ar_audio_url: e.target.value }))} /></label>
+        <label style={fieldLabel}>Android · Audio URL (optional)<input style={field} type="url" placeholder="https://cdn.example.com/audio.mp3" value={form.ar_audio_url || ""} onChange={e => setForm(v => ({ ...v, ar_audio_url: e.target.value }))} /></label>
         <label style={fieldLabel}>iPhone · USDZ Model URL<input style={field} type="url" placeholder="https://cdn.example.com/model.usdz" value={form.iphone_usdz_url} onChange={e => setForm(v => ({ ...v, iphone_usdz_url: e.target.value }))} required /></label>
         <label style={{ ...fieldLabel, display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={form.is_active} onChange={e => setForm(v => ({ ...v, is_active: e.target.checked }))} /> Public link active</label>
         {error && <p style={{ color: "#b33", fontSize: 13 }}>{error}</p>}
