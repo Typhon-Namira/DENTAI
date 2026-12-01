@@ -3,11 +3,11 @@ import "@google/model-viewer";
 
 type Store = {
   id: string; name: string; slug: string; android_glb_url: string;
-  android_audio_url?: string | null; iphone_usdz_url: string; is_active: boolean;
+  ar_audio_url?: string | null; iphone_usdz_url: string; is_active: boolean;
 };
 type FormState = Omit<Store, "id" | "is_active"> & { is_active: boolean };
 const EMPTY: FormState = {
-  name: "", slug: "", android_glb_url: "", android_audio_url: "", iphone_usdz_url: "", is_active: true
+  name: "", slug: "", android_glb_url: "", ar_audio_url: "", iphone_usdz_url: "", is_active: true
 };
 const API = "/api/ar-showroom";
 const ModelViewer = "model-viewer" as any;
@@ -130,6 +130,24 @@ function PublicARStore({ slug }: { slug: string }) {
     if (!audio) return;
     audio.pause();
     try { audio.currentTime = 0; } catch { /* Ignore media reset errors. */ }
+  };
+  const startArAudio = () => {
+    const audioUrl = store?.ar_audio_url?.trim() || TEST_AUDIO_URL;
+    try {
+      if (!audioRef.current) audioRef.current = new Audio();
+      const audio = audioRef.current;
+      if (audio.src !== new URL(audioUrl, window.location.href).href) {
+        audio.src = audioUrl;
+      }
+      audio.preload = "auto";
+      audio.loop = false;
+      audio.currentTime = 0;
+      void audio.play().catch(() => {
+        setArMessage("AR-ը բացվում է, բայց ձայնը չհաջողվեց սկսել։ Ստուգիր AR Audio URL-ը և ձայնի հասանելիությունը։");
+      });
+    } catch {
+      setArMessage("AR-ը բացվում է, բայց ձայնային ֆայլը հասանելի չէ։");
+    }
   };
   const [modelReady, setModelReady] = useState(false);
   const [arReady, setArReady] = useState(false);
@@ -260,19 +278,27 @@ function PublicARStore({ slug }: { slug: string }) {
         arSessionActiveRef.current = false;
       }
     };
-    const handlePageShow = () => {
-      if (pageWasHiddenDuringARRef.current) {
-        stopArAudio();
-        pageWasHiddenDuringARRef.current = false;
-        arLaunchPendingRef.current = false;
-        arSessionActiveRef.current = false;
+    const handleWindowBlur = () => {
+      if (arLaunchPendingRef.current || arSessionActiveRef.current) {
+        pageWasHiddenDuringARRef.current = true;
       }
     };
+    const stopAudioOnReturn = () => {
+      if (!pageWasHiddenDuringARRef.current) return;
+      stopArAudio();
+      pageWasHiddenDuringARRef.current = false;
+      arLaunchPendingRef.current = false;
+      arSessionActiveRef.current = false;
+    };
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("pageshow", stopAudioOnReturn);
+    window.addEventListener("focus", stopAudioOnReturn);
+    window.addEventListener("blur", handleWindowBlur);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("pageshow", stopAudioOnReturn);
+      window.removeEventListener("focus", stopAudioOnReturn);
+      window.removeEventListener("blur", handleWindowBlur);
       stopArAudio();
     };
   }, []);
@@ -302,6 +328,15 @@ function PublicARStore({ slug }: { slug: string }) {
           setArMessage("فایل USDZ آیفون برای این فروشگاه تنظیم نشده است.");
           return;
         }
+        // Quick Look opens outside the page's rendering context. Start the
+        // store's external audio synchronously in this tap, then stop it as
+        // soon as Safari becomes active again after AR is dismissed.
+        arLaunchPendingRef.current = true;
+        arSessionActiveRef.current = false;
+        pageWasHiddenDuringARRef.current = false;
+        setArMessage("");
+        startArAudio();
+
         const quickLookLink = document.createElement("a");
         quickLookLink.setAttribute("rel", "ar");
         quickLookLink.href = usdzUrl;
@@ -321,25 +356,10 @@ function PublicARStore({ slug }: { slug: string }) {
       arSessionActiveRef.current = false;
       pageWasHiddenDuringARRef.current = false;
 
-      // Start the test/assigned audio directly from the same tap as AR.
+      // Start the shared store audio directly from the same tap as AR.
       // Do not await play(): activateAR() must remain synchronous to retain
       // the browser's user-gesture permission.
-      const audioUrl = store?.android_audio_url?.trim() || TEST_AUDIO_URL;
-      try {
-        if (!audioRef.current) audioRef.current = new Audio();
-        const audio = audioRef.current;
-        if (audio.src !== new URL(audioUrl, window.location.href).href) {
-          audio.src = audioUrl;
-        }
-        audio.preload = "auto";
-        audio.loop = false;
-        audio.currentTime = 0;
-        void audio.play().catch(() => {
-          setArMessage("AR-ը բացվում է, բայց ձայնը չհաջողվեց սկսել։ Ստուգիր Audio URL-ը և ձայնի հասանելիությունը։");
-        });
-      } catch {
-        setArMessage("AR-ը բացվում է, բայց ձայնային ֆայլը հասանելի չէ։");
-      }
+      startArAudio();
 
       const activation = viewer.activateAR();
       if (activation && typeof activation.catch === "function") {
@@ -508,7 +528,7 @@ function AdminConsole() {
     setEditing(store.id);
     setForm({
       name: store.name, slug: store.slug, android_glb_url: store.android_glb_url,
-      android_audio_url: store.android_audio_url || "", iphone_usdz_url: store.iphone_usdz_url,
+      ar_audio_url: store.ar_audio_url || "", iphone_usdz_url: store.iphone_usdz_url,
       is_active: store.is_active
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -564,8 +584,8 @@ function AdminConsole() {
         <label style={fieldLabel}>Store name<input style={field} value={form.name} onChange={e => setForm(v => ({ ...v, name: e.target.value, slug: editing ? v.slug : slugify(e.target.value) }))} required minLength={2} /></label>
         <label style={fieldLabel}>Public slug<input style={field} value={form.slug} disabled={!!editing} onChange={e => setForm(v => ({ ...v, slug: slugify(e.target.value) }))} required /></label>
         <label style={fieldLabel}>Android · GLB URL<input style={field} type="url" placeholder="https://cdn.example.com/model.glb" value={form.android_glb_url} onChange={e => setForm(v => ({ ...v, android_glb_url: e.target.value }))} required /></label>
-        <label style={fieldLabel}>Android · Audio URL (optional)<input style={field} type="url" placeholder="https://cdn.example.com/audio.mp3" value={form.android_audio_url || ""} onChange={e => setForm(v => ({ ...v, android_audio_url: e.target.value }))} /></label>
-        <label style={fieldLabel}>iPhone · Final USDZ URL<input style={field} type="url" placeholder="https://cdn.example.com/model-with-audio.usdz" value={form.iphone_usdz_url} onChange={e => setForm(v => ({ ...v, iphone_usdz_url: e.target.value }))} required /></label>
+        <label style={fieldLabel}>AR · Audio URL (optional, Android + iPhone)<input style={field} type="url" placeholder="https://cdn.example.com/audio.mp3" value={form.ar_audio_url || ""} onChange={e => setForm(v => ({ ...v, ar_audio_url: e.target.value }))} /></label>
+        <label style={fieldLabel}>iPhone · USDZ Model URL<input style={field} type="url" placeholder="https://cdn.example.com/model.usdz" value={form.iphone_usdz_url} onChange={e => setForm(v => ({ ...v, iphone_usdz_url: e.target.value }))} required /></label>
         <label style={{ ...fieldLabel, display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={form.is_active} onChange={e => setForm(v => ({ ...v, is_active: e.target.checked }))} /> Public link active</label>
         {error && <p style={{ color: "#b33", fontSize: 13 }}>{error}</p>}
         <button style={primaryButton} disabled={busy || (!editing && stores.length >= 50)}>{busy ? "Saving…" : editing ? "Save changes" : "Create store & generate link"}</button>
