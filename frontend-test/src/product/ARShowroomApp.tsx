@@ -218,6 +218,29 @@ function PublicARStore({ slug }: { slug: string }) {
       return;
     }
     try {
+      // iPhone: launch Apple Quick Look with a native rel="ar" link directly
+      // inside the tap handler. This avoids an async boundary in model-viewer's
+      // activateAR() path and keeps Android's existing flow completely intact.
+      if (apple) {
+        const usdzUrl = store?.iphone_usdz_url?.trim();
+        if (!usdzUrl) {
+          setArMessage("فایل USDZ آیفون برای این فروشگاه تنظیم نشده است.");
+          return;
+        }
+        const quickLookLink = document.createElement("a");
+        quickLookLink.setAttribute("rel", "ar");
+        quickLookLink.href = usdzUrl;
+        quickLookLink.style.display = "none";
+        const quickLookImage = document.createElement("img");
+        quickLookImage.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+        quickLookImage.alt = "Open Christmas model in AR";
+        quickLookLink.appendChild(quickLookImage);
+        document.body.appendChild(quickLookLink);
+        quickLookLink.click();
+        quickLookLink.remove();
+        return;
+      }
+
       setArMessage("");
       arLaunchPendingRef.current = true;
       arSessionActiveRef.current = false;
