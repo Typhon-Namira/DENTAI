@@ -56,12 +56,22 @@ function PublicARStore({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(true);
   const viewerRef = useRef<any>(null);
   const [modelReady, setModelReady] = useState(false);
+  const [arReady, setArReady] = useState(false);
   const [arMessage, setArMessage] = useState("");
+  const [arStatus, setArStatus] = useState("");
+  const [modelError, setModelError] = useState("");
 
   useEffect(() => {
     let live = true;
     request<Omit<Store, "id" | "is_active">>("/public/" + encodeURIComponent(slug))
-      .then(value => { if (live) setStore({ ...value, id: "", is_active: true }); })
+      .then(value => {
+        if (!live) return;
+        setStore({ ...value, id: "", is_active: true });
+        setModelReady(false);
+        setArReady(false);
+        setModelError("");
+        setArMessage("");
+      })
       .catch(reason => { if (live) setError(reason instanceof Error ? reason.message : "This AR link is unavailable."); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
@@ -69,22 +79,96 @@ function PublicARStore({ slug }: { slug: string }) {
 
   const apple = isApple();
   const android = isAndroid();
+  const supportedMobile = apple || android;
+
+  // The viewer stays visible and measurable. Its renderer and AR capability
+  // detection need a real layout box before activateAR() can start a session.
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || !store) return;
+    let disposed = false;
+    let readinessTimer = 0;
+    let attempts = 0;
+
+    const refreshReadiness = () => {
+      if (disposed) return;
+      const loaded = Boolean(viewer.loaded);
+      const canActivate = Boolean(viewer.canActivateAR);
+      setModelReady(loaded);
+      setArReady(loaded && canActivate);
+
+      if ((!loaded || !canActivate) && attempts < 100) {
+        attempts += 1;
+        readinessTimer = window.setTimeout(refreshReadiness, 200);
+      } else if (loaded && !canActivate) {
+        setArMessage(
+          apple
+            ? "Այս սարքում Quick Look AR-ը հասանելի չէ։ Բացիր հղումը Safari-ով և ստուգիր iOS-ի թարմացումները։"
+            : "Այս սարքում WebXR կամ Google Scene Viewer AR-ը հասանելի չէ։ Ստուգիր Chrome-ը և Google Play Services for AR-ը։"
+        );
+      }
+    };
+
+    const handleLoad = () => {
+      setModelError("");
+      setModelReady(true);
+      refreshReadiness();
+    };
+    const handleError = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const message = typeof detail?.sourceError?.message === "string"
+        ? detail.sourceError.message
+        : typeof detail?.message === "string" ? detail.message : "";
+      setModelReady(false);
+      setArReady(false);
+      setModelError(message || "Մոդելը չբեռնվեց։ Ստուգիր GLB/USDZ հղումը և ֆայլի հասանելիությունը։");
+    };
+    const handleArStatus = (event: Event) => {
+      const status = String((event as CustomEvent).detail?.status || viewer.getAttribute("ar-status") || "");
+      setArStatus(status);
+      if (status === "failed") {
+        setArMessage("AR-ը չհաջողվեց գործարկել։ Ստուգիր թույլտվությունները, AR ծառայությունները և մոդելի համատեղելիությունը։");
+      } else if (status === "session-started" || status === "object-placed") {
+        setArMessage("");
+      }
+    };
+
+    viewer.addEventListener("load", handleLoad);
+    viewer.addEventListener("error", handleError);
+    viewer.addEventListener("ar-status", handleArStatus);
+    refreshReadiness();
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(readinessTimer);
+      viewer.removeEventListener("load", handleLoad);
+      viewer.removeEventListener("error", handleError);
+      viewer.removeEventListener("ar-status", handleArStatus);
+    };
+  }, [store?.android_glb_url, store?.iphone_usdz_url, apple]);
+
+  // Keep activateAR() synchronous with the tap to preserve the browser gesture.
   const launchAR = () => {
     const viewer = viewerRef.current;
     if (!viewer) {
-      setArMessage("AR ցուցադրիչը դեռ չի պատրաստվել։ Խնդրում ենք թարմացնել էջը։");
+      setArMessage("AR ցուցադրիչը դեռ պատրաստ չէ։ Խնդրում ենք թարմացնել էջը։");
       return;
     }
-    // Call immediately in the user's tap handler; never await before this call.
+    if (!viewer.loaded) {
+      setArMessage("Մոդելը դեռ բեռնվում է։ Մի պահ սպասիր և կրկին սեղմիր։");
+      return;
+    }
+    if (!viewer.canActivateAR) {
+      setArMessage("Այս սարքում AR ռեժիմը դեռ հասանելի չէ։ Ստուգիր AR ծառայությունները և փորձիր Chrome-ով։");
+      return;
+    }
     try {
+      setArMessage("");
       const activation = viewer.activateAR();
-      Promise.resolve(activation).catch((reason: unknown) => {
-        setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց բացել AR-ը։");
-      });
-      if (!viewer.canActivateAR) {
-        setArMessage("Սարքը դեռ չի հաստատել AR ռեժիմի հասանելիությունը։ Ստուգեք մոդելի բեռնումը և AR ծառայությունները։");
-      } else {
-        setArMessage("");
+      if (activation && typeof activation.catch === "function") {
+        activation.catch((reason: unknown) => {
+          setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց սկսել AR սեսիան։");
+        });
       }
     } catch (reason) {
       setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց բացել AR-ը։");
@@ -105,7 +189,7 @@ function PublicARStore({ slug }: { slug: string }) {
   if (loading) return <main className="santa-page">{snow}<div className="santa-loading">❄️ Preparing your Christmas surprise…</div><ChristmasStyles /></main>;
   if (error || !store) return <main className="santa-page">{snow}<section className="santa-card"><div className="santa-brand">TETA2 · CHRISTMAS MAGIC</div><div className="santa-emoji">🎅🏻</div><h1>Սուրբ Ծննդյան անակնկալ</h1><p>{error || "This Christmas surprise is not available right now."}</p></section><ChristmasStyles /></main>;
 
-  const fallbackRequested = new URLSearchParams(window.location.search).has("ar-fallback");
+  const arModes = apple ? "quick-look" : "webxr scene-viewer";
   return <main className="santa-page">
     {snow}
     <div className="santa-glow santa-glow-one" aria-hidden="true" />
@@ -122,29 +206,41 @@ function PublicARStore({ slug }: { slug: string }) {
       <div className="santa-eyebrow">A LITTLE CHRISTMAS MAGIC IS WAITING</div>
       <h1>Տես Ձմեռ Պապին<br /><em>և ստացիր քո նվերը</em></h1>
       <p className="santa-description">Միացիր կախարդական ամանորյա արկածին։ Ձմեռ Պապը քեզ համար անակնկալ ունի։</p>
-      {fallbackRequested && <p className="santa-notice">Եթե AR-ը չբացվեց, ստուգիր՝ արդյոք այս սարքում տեղադրված և թարմացված են AR ծառայությունները։</p>}
-      {(apple || android) ? (
-        <button type="button" className="santa-cta" onClick={launchAR}>
+      <ModelViewer
+        ref={viewerRef}
+        className="santa-model-viewer"
+        src={store.android_glb_url}
+        ios-src={store.iphone_usdz_url || undefined}
+        alt="Interactive 3D Christmas surprise model"
+        ar
+        ar-modes={arModes}
+        ar-scale="auto"
+        ar-placement="floor"
+        camera-controls
+        touch-action="pan-y"
+        shadow-intensity="1"
+        exposure="1"
+        environment-image="neutral"
+      />
+      {modelError && <p className="santa-notice" role="alert">{modelError}</p>}
+      {supportedMobile ? (
+        <button
+          type="button"
+          className={"santa-cta" + ((!modelReady || !arReady) ? " santa-cta-waiting" : "")}
+          onClick={launchAR}
+          disabled={!modelReady || !arReady}
+          aria-busy={!modelReady || !arReady}
+        >
           <span className="santa-cta-icon">🎁</span>
-          <span>Տես Ձմեռ Պապին և ստացիր քո նվերը</span>
+          <span>{!modelReady ? "Բեռնվում է Ձմեռ Պապը…" : !arReady ? "Պատրաստվում է AR-ը…" : "Տես Ձմեռ Պապին և ստացիր քո նվերը"}</span>
           <span className="santa-cta-arrow">→</span>
         </button>
       ) : (
         <div className="santa-cta santa-cta-disabled"><span className="santa-cta-icon">🎁</span><span>Բացիր այս հղումը iPhone-ով կամ Android-ով</span></div>
       )}
       {arMessage && <p className="santa-notice" role="status">{arMessage}</p>}
-      <ModelViewer
-        ref={viewerRef}
-        src={store.android_glb_url}
-        ios-src={store.iphone_usdz_url}
-        ar
-        ar-modes="scene-viewer quick-look"
-        ar-scale="auto"
-        camera-controls
-        onLoad={() => setModelReady(true)}
-        style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", opacity: 0.01, pointerEvents: "none", zIndex: 1 }}
-      />
-      <div className="santa-footnote"><span>❄</span> Ձմեռային հրաշքը սկսվում է մեկ հպումով <span>❄</span></div>
+      {arStatus && <p className="santa-ar-debug" aria-live="polite">AR: {arStatus}</p>}
+      <div className="santa-footnote"><span>❄</span> WebXR · Scene Viewer · Quick Look <span>❄</span></div>
     </section>
     <div className="santa-bottom" aria-hidden="true"><span>✧</span> MAKE A WISH <span>✧</span></div>
     <ChristmasStyles />
@@ -168,6 +264,11 @@ function ChristmasStyles() {
     @keyframes santa-twinkle{0%,100%{opacity:.55;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.12) rotate(18deg)}}
     .santa-tree{position:absolute;bottom:23px;font-size:66px;filter:drop-shadow(0 6px 5px rgba(78,25,32,.12))}.santa-tree-left{left:2px;transform:rotate(-8deg)}.santa-tree-right{right:2px;transform:rotate(8deg)}.santa-gift{position:absolute;bottom:7px;font-size:38px;filter:drop-shadow(0 4px 4px rgba(78,25,32,.12))}.gift-left{left:75px;transform:rotate(-12deg)}.gift-right{right:75px;transform:rotate(10deg)}.santa-sparkle{position:absolute;color:#d7a24b;font-size:22px}.sparkle-a{left:-13px;top:34px}.sparkle-b{right:-14px;bottom:38px;font-size:27px}
     .santa-eyebrow{font-size:9px;letter-spacing:2.1px;font-weight:900;color:#b47b50;margin-top:5px}.santa-card h1{font-family:Georgia,"Noto Serif Armenian",serif;font-size:clamp(27px,7vw,39px);line-height:1.35;letter-spacing:-.7px;margin:12px 0;color:#8d1831;font-weight:800}.santa-card h1 em{font-style:normal;color:#c33a4c}.santa-description{max-width:350px;margin:0 auto 22px;color:#8b6670;font-size:14px;line-height:1.8}
+    .santa-model-viewer{display:block;width:100%;height:230px;max-width:100%;margin:2px auto 20px;border:1px solid rgba(174,112,85,.18);border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#fff 0%,#fff8f1 66%,#f8e8df 100%);--poster-color:transparent}
+    .santa-model-viewer::part(default-ar-button){display:none}
+    .santa-ar-debug{margin:7px 0 0;color:#a27d82;font-size:10px;letter-spacing:.4px}
+    .santa-cta-waiting,.santa-cta:disabled{opacity:.68;cursor:wait;filter:saturate(.72);box-shadow:0 5px 0 #79142b}
+    .santa-cta:disabled:active{transform:none}
     .santa-cta{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:12px 16px;box-sizing:border-box;border:1px solid #ffcf91;border-radius:17px;background:linear-gradient(180deg,#d94354 0%,#a91634 100%);color:#fff;text-decoration:none;font-size:14px;font-weight:850;line-height:1.45;box-shadow:0 8px 0 #79142b,0 14px 24px rgba(141,24,49,.22),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .18s ease,filter .18s ease;cursor:pointer;-webkit-tap-highlight-color:transparent}.santa-cta:active{transform:translateY(5px);box-shadow:0 3px 0 #79142b,0 8px 15px rgba(141,24,49,.2)}.santa-cta:hover{filter:brightness(1.08)}.santa-cta-icon{font-size:23px}.santa-cta-arrow{font-size:22px;margin-left:2px}.santa-cta-disabled{opacity:.8;cursor:default;box-shadow:0 6px 0 #79142b}
     .santa-notice{margin:0 0 16px;padding:10px 12px;border-radius:10px;background:#fff0e8;color:#9b3547;font-size:12px;line-height:1.6}.santa-footnote{margin-top:22px;color:#b38b8d;font-size:10px;letter-spacing:.5px}.santa-footnote span{color:#d6a34c;padding:0 7px}.santa-bottom{position:absolute;bottom:18px;z-index:2;color:rgba(255,255,255,.72);font-size:9px;letter-spacing:3px}.santa-bottom span{color:#ffdfa2;padding:0 7px}.santa-loading{position:relative;z-index:2;padding:24px 30px;border-radius:18px;background:rgba(255,255,255,.95);color:#8d1831;font-weight:700;box-shadow:0 20px 60px rgba(0,0,0,.2)}
     @media(max-width:420px){.santa-page{padding:28px 14px 54px}.santa-card{padding:22px 19px 22px;border-radius:25px}.santa-scene{height:185px}.santa-character{width:150px;height:150px}.santa-hat{font-size:98px}.santa-tree{font-size:55px}.gift-left{left:48px}.gift-right{right:48px}.santa-cta{font-size:12.5px;gap:7px}}
