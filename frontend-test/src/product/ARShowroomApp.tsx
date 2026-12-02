@@ -139,14 +139,23 @@ function PublicARStore({ slug }: { slug: string }) {
       setArMessage("Ձայնը դեռ պատրաստ չէ։ Մի պահ սպասիր և կրկին փորձիր։");
       return false;
     }
+    // Do not let the optional AudioSession API prevent normal HTML audio playback.
+    // Some iOS versions expose the API but reject changing its type.
     try {
       const audioSession = (navigator as any).audioSession;
-      if (audioSession) audioSession.type = "playback";
+      if (audioSession) {
+        try { audioSession.type = "playback"; } catch { /* Continue with normal playback. */ }
+      }
+    } catch { /* AudioSession is optional. */ }
+    try {
       audio.pause();
       audio.currentTime = 0;
-      void audio.play().catch(() => {
-        setArMessage("Ձայնը չհաջողվեց սկսել։ Ստուգիր ձայնային ֆայլի հղումը։");
-      });
+      const playback = audio.play();
+      if (playback && typeof playback.catch === "function") {
+        void playback.catch(() => {
+          setArMessage("Ձայնը չհաջողվեց սկսել։ Ստուգիր ձայնային ֆայլի հղումը։");
+        });
+      }
       return true;
     } catch {
       setArMessage("Ձայնային ֆայլը հասանելի չէ։");
@@ -453,7 +462,7 @@ function PublicARStore({ slug }: { slug: string }) {
       {supportedMobile ? (apple ? (
         store.iphone_usdz_url && audioReady ? (
           <a
-            className="santa-cta"
+            className="santa-cta santa-quicklook-link"
             rel="ar"
             href={store.iphone_usdz_url}
             onClick={launchAR}
@@ -461,14 +470,8 @@ function PublicARStore({ slug }: { slug: string }) {
           >
             <img
               src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
-              alt=""
-              aria-hidden="true"
-              width="1"
-              height="1"
-              style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
+              alt="Բացել AR ցուցադրումը"
             />
-            <span>Բացել AR ցուցադրումը</span>
-            <span className="santa-cta-arrow">↗</span>
           </a>
         ) : (
           <button type="button" className="santa-cta santa-cta-waiting" disabled aria-busy="true">
@@ -523,7 +526,8 @@ function ChristmasStyles() {
     .santa-cta-waiting,.santa-cta:disabled{opacity:.68;cursor:wait;filter:saturate(.72);box-shadow:0 5px 0 #5b1520}
     .santa-cta:disabled:active{transform:none}
     .santa-cta{position:relative;width:100%;display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px;padding:15px 20px;box-sizing:border-box;border:1px solid rgba(255,231,188,.92);border-radius:16px;background:linear-gradient(180deg,#e54b51 0%,#a91632 100%);color:#fff;text-decoration:none;font-family:"Noto Serif Armenian",Georgia,serif;font-size:clamp(13px,3vw,16px);font-weight:800;line-height:1.5;box-shadow:0 7px 0 #681321,0 15px 34px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.34);transition:transform .18s ease,filter .18s ease;cursor:pointer;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 4px rgba(0,0,0,.25)}
-    .santa-cta:active{transform:translateY(5px);box-shadow:0 2px 0 #681321,0 8px 18px rgba(0,0,0,.25)}.santa-cta:hover{filter:brightness(1.09)}.santa-cta-arrow{font-family:Inter,sans-serif;font-size:22px;margin-left:2px}
+    .santa-cta:active{transform:translateY(5px);box-shadow:0 2px 0 #681321,0 8px 18px rgba(0,0,0,.25)}.santa-cta:hover{filter:brightness(1.09)}
+    .santa-quicklook-link{position:relative}.santa-quicklook-link img{position:absolute;inset:0;width:100%;height:100%;opacity:0;object-fit:cover}.santa-quicklook-link::after{content:"Բացել AR ցուցադրումը  ↗";position:relative;pointer-events:none}
     .santa-cta-disabled{opacity:.8;cursor:default;box-shadow:0 6px 0 #681321}
     .santa-notice{margin:0 0 16px;padding:10px 12px;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(8,18,30,.65);color:#fff0df;font-size:12px;line-height:1.6}
     .santa-footnote{margin-top:24px;color:rgba(255,232,198,.8);font-size:9px;font-weight:800;letter-spacing:2.8px}.santa-footnote span{color:#f4d49a;padding:0 8px}
