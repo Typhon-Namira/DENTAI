@@ -89,16 +89,13 @@ function normalizeCreate(input) {
   const ar_audio_url = typeof (input.ar_audio_url ?? input.android_audio_url) === "string"
     ? String(input.ar_audio_url ?? input.android_audio_url).trim() : "";
   const iphone_usdz_url = typeof input.iphone_usdz_url === "string" ? input.iphone_usdz_url.trim() : "";
-  const iphone_bundle_zip_url = typeof input.iphone_bundle_zip_url === "string" ? input.iphone_bundle_zip_url.trim() : "";
   if (name.length < 2 || name.length > 160) throw new Error("Store name must be 2–160 characters.");
   if (slug.length < 2 || slug.length > 80 || !SLUG_RE.test(slug)) throw new Error("Public slug must use lowercase letters, numbers and hyphens.");
-  if (!validAsset(android_glb_url) || !validAsset(iphone_usdz_url, !!iphone_bundle_zip_url) ||
-      !validAsset(iphone_bundle_zip_url, true) || !validAsset(ar_audio_url, true) ||
-      (!iphone_usdz_url && !iphone_bundle_zip_url)) {
-    throw new Error("Provide a valid HTTPS Android GLB URL and either an iPhone USDZ URL or a ZIP bundle URL.");
+  if (!validAsset(android_glb_url) || !validAsset(iphone_usdz_url) || !validAsset(ar_audio_url, true)) {
+    throw new Error("Model and audio URLs must be public HTTPS URLs.");
   }
   return { name, slug, android_glb_url, ar_audio_url: ar_audio_url || null, iphone_usdz_url,
-    iphone_bundle_zip_url: iphone_bundle_zip_url || null, is_active: input.is_active !== false };
+    is_active: input.is_active !== false };
 }
 async function getStores() {
   const value = await redis("GET", STORES_KEY);
@@ -170,7 +167,7 @@ export default async function handler(req, res) {
         if (index < 0) return fail(res, 404, "Store was not found.");
         const input = bodyOf(req), current = stores[index];
         const next = { ...current };
-        for (const key of ["name", "android_glb_url", "ar_audio_url", "iphone_usdz_url", "iphone_bundle_zip_url", "is_active"]) {
+        for (const key of ["name", "android_glb_url", "ar_audio_url", "iphone_usdz_url", "is_active"]) {
           if (Object.hasOwn(input, key)) next[key] = input[key];
         }
         try {
@@ -193,8 +190,7 @@ export default async function handler(req, res) {
       if (!store) return fail(res, 404, "This AR showroom link is unavailable.");
       return send(res, 200, {
         name: store.name, slug: store.slug, android_glb_url: store.android_glb_url,
-        ar_audio_url: store.ar_audio_url, iphone_usdz_url: store.iphone_usdz_url,
-        iphone_bundle_zip_url: store.iphone_bundle_zip_url
+        ar_audio_url: store.ar_audio_url, iphone_usdz_url: store.iphone_usdz_url
       });
     }
     return fail(res, 404, "Route not found.");
