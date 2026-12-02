@@ -168,10 +168,16 @@ function PublicARStore({ slug }: { slug: string }) {
 html,body{margin:0;min-height:100%;background:#071421}
 body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#fff}
 #open-ar{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+#loading-screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#071421;color:#fff}
+#loading-screen[hidden]{display:none!important}
+#loading-spinner{width:38px;height:38px;border:3px solid rgba(255,255,255,.22);border-top-color:#f0d5a5;border-radius:50%;animation:loading-spin .8s linear infinite}
+@keyframes loading-spin{to{transform:rotate(360deg)}}
+#loading-label{font:500 15px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:rgba(255,255,255,.88)}
 #return-home{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min( calc(100% - 40px),360px);min-height:54px;padding:14px 20px;border:1px solid #f0d5a5;border-radius:14px;background:linear-gradient(180deg,#e54b51,#a91632);color:#fff;font:700 16px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 7px 22px #0006;cursor:pointer}
 #return-home[hidden]{display:none!important}
 </style></head><body>
 <a id="open-ar" rel="ar" href="${usdzUrl}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="width:1px;height:1px;position:absolute;opacity:0"></a>
+<div id="loading-screen" role="status" aria-live="polite"><div id="loading-spinner"></div><div id="loading-label">Բեռնվում է...</div></div>
 <button id="return-home" type="button" hidden>Վերադառնալ հիմնական էջ</button>
 </body></html>`);
       doc.close();
@@ -191,7 +197,8 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       };
       const arLink = doc.getElementById("open-ar") as HTMLAnchorElement | null;
       const returnButton = doc.getElementById("return-home") as HTMLButtonElement | null;
-      if (!arLink || !returnButton) throw new Error("AR launch controls could not be created.");
+      const loadingScreen = doc.getElementById("loading-screen") as HTMLDivElement | null;
+      if (!arLink || !returnButton || !loadingScreen) throw new Error("AR launch controls could not be created.");
       returnButton.addEventListener("click", () => {
         stopPlayer();
         try { audioTab?.close(); } catch { /* Safari may decline to close a tab. */ }
@@ -204,6 +211,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
           // explicit Armenian action that closes this tab back to the store.
           stopPlayer();
           audioWasBackgrounded = false;
+          loadingScreen.hidden = true;
           returnButton.hidden = false;
         }
       });
