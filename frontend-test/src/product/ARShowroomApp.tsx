@@ -176,6 +176,22 @@ a:active{transform:scale(.98)} .hint{font-size:12px;color:#8199a8;margin-top:20p
       player.setAttribute("playsinline", "");
       player.style.display = "none";
       doc.body.appendChild(player);
+      let audioWasBackgrounded = false;
+      const stopPlayer = () => {
+        player.pause();
+        try { player.currentTime = 0; } catch { /* Ignore media reset errors. */ }
+      };
+      doc.addEventListener("visibilitychange", () => {
+        if (doc.visibilityState === "hidden") {
+          audioWasBackgrounded = true;
+        } else if (audioWasBackgrounded) {
+          // Quick Look backgrounds this tab while AR is active. Stop only
+          // when the user returns from AR, not when the AR link is tapped.
+          stopPlayer();
+          audioWasBackgrounded = false;
+        }
+      });
+      audioTab.addEventListener("pagehide", stopPlayer);
       const playback = player.play();
       if (playback && typeof playback.catch === "function") {
         void playback.catch(() => {
