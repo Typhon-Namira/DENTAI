@@ -164,26 +164,16 @@ function PublicARStore({ slug }: { slug: string }) {
       doc.write(`<!doctype html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071421"><title>AR Experience</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 25%,#183a50 0,#0b1d2b 48%,#050d15 100%);font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#fff}
-main{width:min(100%,440px);text-align:center}.countdown{font-size:clamp(112px,32vw,180px);font-weight:750;line-height:1;letter-spacing:-.08em;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 8px 38px #0008}
-#open-ar{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
-</style></head><body><main><div id="countdown" class="countdown" role="timer" aria-live="off">5</div>
-<a id="open-ar" rel="ar" href="${usdzUrl}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="width:1px;height:1px;position:absolute;opacity:0"></a></main>
-<script>
-(function(){
-  var value=5;
-  var display=document.getElementById("countdown");
-  var link=document.getElementById("open-ar");
-  var timer=window.setInterval(function(){
-    value-=1;
-    display.textContent=String(Math.max(value,0));
-    if(value<=0){
-      window.clearInterval(timer);
-      window.setTimeout(function(){ link.click(); },120);
-    }
-  },1000);
-})();
-</script></body></html>`);
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#071421}
+body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#fff}
+#open-ar{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+#return-home{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min( calc(100% - 40px),360px);min-height:54px;padding:14px 20px;border:1px solid #f0d5a5;border-radius:14px;background:linear-gradient(180deg,#e54b51,#a91632);color:#fff;font:700 16px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 7px 22px #0006;cursor:pointer}
+#return-home[hidden]{display:none!important}
+</style></head><body>
+<a id="open-ar" rel="ar" href="${usdzUrl}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="width:1px;height:1px;position:absolute;opacity:0"></a>
+<button id="return-home" type="button" hidden>Վերադառնալ հիմնական էջ</button>
+</body></html>`);
       doc.close();
       const player = doc.createElement("audio");
       player.src = audioUrl;
@@ -199,29 +189,34 @@ main{width:min(100%,440px);text-align:center}.countdown{font-size:clamp(112px,32
         player.pause();
         try { player.currentTime = 0; } catch { /* Ignore media reset errors. */ }
       };
+      const arLink = doc.getElementById("open-ar") as HTMLAnchorElement | null;
+      const returnButton = doc.getElementById("return-home") as HTMLButtonElement | null;
+      if (!arLink || !returnButton) throw new Error("AR launch controls could not be created.");
+      returnButton.addEventListener("click", () => {
+        stopPlayer();
+        try { audioTab?.close(); } catch { /* Safari may decline to close a tab. */ }
+      });
       doc.addEventListener("visibilitychange", () => {
         if (doc.visibilityState === "hidden") {
           audioWasBackgrounded = true;
         } else if (audioWasBackgrounded) {
-          // Quick Look backgrounds this tab while AR is active. Stop playback,
-          // then close this script-opened tab so Safari returns to the storefront.
+          // Quick Look has returned to this tab: stop audio and reveal the
+          // explicit Armenian action that closes this tab back to the store.
           stopPlayer();
           audioWasBackgrounded = false;
-          window.setTimeout(() => {
-            try { window.close(); } catch { /* Safari may decline to close a tab. */ }
-          }, 120);
+          returnButton.hidden = false;
         }
       });
       audioTab.addEventListener("pagehide", stopPlayer);
       const playback = player.play();
       if (playback && typeof playback.catch === "function") {
         void playback.catch(() => {
-          try {
-            const hint = doc.querySelector(".hint");
-            if (hint) hint.textContent = "If audio does not start, check silent mode and try again.";
-          } catch { /* The tab may have been closed. */ }
+          // Audio failure must not prevent the native AR launch.
         });
       }
+      // Launch Quick Look immediately from the tab opened by the user's tap.
+      // No countdown, intermediate screen, or timer is used.
+      arLink.click();
       return true;
     } catch {
       try { if (audioTab && !audioTab.closed) audioTab.close(); } catch { /* Ignore close errors. */ }
