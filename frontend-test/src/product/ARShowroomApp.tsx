@@ -60,6 +60,7 @@ function PublicARStore({ slug }: { slug: string }) {
   const viewerRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioTabRef = useRef<Window | null>(null);
+  const suppressInitialFocusUntilRef = useRef(0);
   const arLaunchPendingRef = useRef(false);
   const arSessionActiveRef = useRef(false);
   const pageWasHiddenDuringARRef = useRef(false);
@@ -170,6 +171,7 @@ function PublicARStore({ slug }: { slug: string }) {
         });
       }
       // Ask Safari to return focus to the storefront; iOS may ignore focus().
+      suppressInitialFocusUntilRef.current = Date.now() + 1500;
       try { window.focus(); } catch { /* Focus is controlled by Safari on iPhone. */ }
       return true;
     } catch {
@@ -363,6 +365,7 @@ function PublicARStore({ slug }: { slug: string }) {
         }
         return;
       }
+      if (document.visibilityState === "visible" && Date.now() < suppressInitialFocusUntilRef.current) return;
       if (document.visibilityState === "visible" && pageWasHiddenDuringARRef.current) {
         stopArAudio();
         pageWasHiddenDuringARRef.current = false;
@@ -381,6 +384,7 @@ function PublicARStore({ slug }: { slug: string }) {
       }
     };
     const stopAudioOnReturn = () => {
+      if (Date.now() < suppressInitialFocusUntilRef.current) return;
       if (!pageWasHiddenDuringARRef.current) return;
       stopArAudio();
       pageWasHiddenDuringARRef.current = false;
