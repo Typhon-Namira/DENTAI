@@ -160,12 +160,25 @@ function PublicARStore({ slug }: { slug: string }) {
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071421"><title>AR Experience</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 25%,#183a50 0,#0b1d2b 48%,#050d15 100%);font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#fff}
-main{width:min(100%,440px);text-align:center} .mark{font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:#9fc5d8;margin-bottom:22px}
-h1{font-size:clamp(28px,8vw,40px);line-height:1.1;margin:0 0 12px;font-weight:750}p{color:#b8c9d4;font-size:15px;line-height:1.5;margin:0 0 32px}
-a{display:flex;align-items:center;justify-content:center;min-height:76px;width:100%;border-radius:22px;background:linear-gradient(135deg,#f6d88b,#dcae52);color:#14202a;text-decoration:none;font-size:23px;font-weight:800;letter-spacing:.03em;box-shadow:0 14px 38px #0007;border:1px solid #ffe8b1}
-a:active{transform:scale(.98)} .hint{font-size:12px;color:#8199a8;margin-top:20px}
-</style></head><body><main><div class="mark">AR EXPERIENCE</div><h1>Your experience is ready</h1><p>Audio is prepared. Tap below to open the 3D model in augmented reality.</p>
-<a id="open-ar" rel="ar" href="${usdzUrl}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="width:1px;height:1px;position:absolute;opacity:0">OPEN IN AR</a><div class="hint">Keep this tab open while viewing the AR experience.</div></main></body></html>`);
+main{width:min(100%,440px);text-align:center}.countdown{font-size:clamp(112px,32vw,180px);font-weight:750;line-height:1;letter-spacing:-.08em;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 8px 38px #0008}
+#open-ar{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+</style></head><body><main><div id="countdown" class="countdown" role="timer" aria-live="off">5</div>
+<a id="open-ar" rel="ar" href="${usdzUrl}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="width:1px;height:1px;position:absolute;opacity:0"></a></main>
+<script>
+(function(){
+  var value=5;
+  var display=document.getElementById("countdown");
+  var link=document.getElementById("open-ar");
+  var timer=window.setInterval(function(){
+    value-=1;
+    display.textContent=String(Math.max(value,0));
+    if(value<=0){
+      window.clearInterval(timer);
+      window.setTimeout(function(){ link.click(); },120);
+    }
+  },1000);
+})();
+</script></body></html>`);
       doc.close();
       const player = doc.createElement("audio");
       player.src = audioUrl;
