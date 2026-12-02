@@ -3,11 +3,13 @@ import "@google/model-viewer";
 
 type Store = {
   id: string; name: string; slug: string; android_glb_url: string;
-  ar_audio_url?: string | null; iphone_usdz_url: string; is_active: boolean;
+  ar_audio_url?: string | null; iphone_usdz_url: string; iphone_bundle_zip_url?: string | null;
+  is_active: boolean;
 };
 type FormState = Omit<Store, "id" | "is_active"> & { is_active: boolean };
 const EMPTY: FormState = {
-  name: "", slug: "", android_glb_url: "", ar_audio_url: "", iphone_usdz_url: "", is_active: true
+  name: "", slug: "", android_glb_url: "", ar_audio_url: "", iphone_usdz_url: "",
+  iphone_bundle_zip_url: "", is_active: true
 };
 const API = "/api/ar-showroom";
 const ModelViewer = "model-viewer" as any;
@@ -46,6 +48,66 @@ function isApple() {
 }
 function isAndroid() { return /Android/i.test(navigator.userAgent); }
 
+// Extracts one USDZ and one audio asset from a normal ZIP archive in the browser.
+async function extractArBundle(zipUrl: string): Promise<{ usdz: Blob; audio: Blob }> {
+  const response = await fetch(zipUrl, { mode: "cors", cache: "no-store" });
+  if (!response.ok) throw new Error(`ZIP download failed (HTTP ${response.status}).`);
+  const buffer = await response.arrayBuffer();
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const eocdSignature = 0x06054b50;
+  let eocd = -1;
+  for (let offset = Math.max(0, bytes.length - 65557); offset <= bytes.length - 22; offset++) {
+    if (view.getUint32(offset, true) === eocdSignature) eocd = offset;
+  }
+  if (eocd < 0) throw new Error("The ZIP file is invalid or incomplete.");
+  const entries = view.getUint16(eocd + 10, true);
+  let cursor = view.getUint32(eocd + 16, true);
+  let usdz: Blob | null = null;
+  let audio: Blob | null = null;
+  for (let index = 0; index < entries; index++) {
+    if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error("The ZIP directory is invalid.");
+    const method = view.getUint16(cursor + 10, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    const name = new TextDecoder().decode(bytes.slice(cursor + 46, cursor + 46 + nameLength));
+    const lower = name.toLowerCase();
+    const isModel = lower.endsWith(".usdz");
+    const isAudio = /\.(mp3|m4a|wav|aac|ogg)$/.test(lower);
+    if (isModel || isAudio) {
+      if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("A ZIP asset header is invalid.");
+      const localNameLength = view.getUint16(localOffset + 26, true);
+      const localExtraLength = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = bytes.slice(dataStart, dataStart + compressedSize);
+      let content: ArrayBuffer;
+      if (method === 0) {
+        content = compressed.slice().buffer;
+      } else if (method === 8) {
+        if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot unpack ZIP files. Try a newer iOS version.");
+        const stream = new Blob([compressed]).stream().pipeThrough(
+          new DecompressionStream("deflate-raw" as CompressionFormat)
+        );
+        content = await new Response(stream).arrayBuffer();
+      } else {
+        throw new Error("The ZIP uses an unsupported compression method.");
+      }
+      if (isModel && !usdz) usdz = new Blob([content], { type: "model/vnd.usdz+zip" });
+      if (isAudio && !audio) {
+        const mime = lower.endsWith(".mp3") ? "audio/mpeg" : lower.endsWith(".m4a") ? "audio/mp4" :
+          lower.endsWith(".wav") ? "audio/wav" : lower.endsWith(".aac") ? "audio/aac" : "audio/ogg";
+        audio = new Blob([content], { type: mime });
+      }
+    }
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  if (!usdz || !audio) throw new Error("ZIP must contain one .usdz model and one audio file (MP3, M4A, WAV, AAC or OGG).");
+  return { usdz, audio };
+}
+
 export function ARShowroomApp() {
   const path = window.location.pathname;
   const publicMatch = path.match(/^\/s\/([a-z0-9-]+)\/?$/i);
@@ -55,6 +117,8 @@ export function ARShowroomApp() {
 
 function PublicARStore({ slug }: { slug: string }) {
   const [store, setStore] = useState<Store | null>(null);
+  const [resolvedIphoneUsdzUrl, setResolvedIphoneUsdzUrl] = useState("");
+  const [bundleError, setBundleError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const viewerRef = useRef<any>(null);
@@ -186,27 +250,62 @@ function PublicARStore({ slug }: { slug: string }) {
 
   useEffect(() => {
     if (!store) return;
-    const audioUrl = store.ar_audio_url?.trim() || TEST_AUDIO_URL;
-    const audio = new Audio();
-    audio.preload = "auto";
-    audio.loop = false;
-    audioRef.current = audio;
+    let cancelled = false;
+    let modelObjectUrl = "";
+    let audioObjectUrl = "";
+    let audio: HTMLAudioElement | null = null;
     setAudioReady(false);
     setAudioLoadFailed(false);
-    const handleReady = () => setAudioReady(true);
-    const handleError = () => setAudioLoadFailed(true);
-    audio.addEventListener("canplay", handleReady);
-    audio.addEventListener("error", handleError);
-    audio.src = audioUrl;
-    audio.load();
-    if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) setAudioReady(true);
-    return () => {
-      audio.pause();
-      audio.removeEventListener("canplay", handleReady);
-      audio.removeEventListener("error", handleError);
-      if (audioRef.current === audio) audioRef.current = null;
+    setBundleError("");
+    setResolvedIphoneUsdzUrl(store.iphone_usdz_url?.trim() || "");
+
+    const prepare = async () => {
+      let audioUrl = store.ar_audio_url?.trim() || TEST_AUDIO_URL;
+      let usdzUrl = store.iphone_usdz_url?.trim() || "";
+      if (store.iphone_bundle_zip_url?.trim()) {
+        try {
+          const bundle = await extractArBundle(store.iphone_bundle_zip_url.trim());
+          if (cancelled) return;
+          modelObjectUrl = URL.createObjectURL(new File([bundle.usdz], "model.usdz", { type: "model/vnd.usdz+zip" }));
+          audioObjectUrl = URL.createObjectURL(bundle.audio);
+          usdzUrl = modelObjectUrl;
+          audioUrl = audioObjectUrl;
+          setResolvedIphoneUsdzUrl(usdzUrl);
+        } catch (reason) {
+          if (cancelled) return;
+          setBundleError(reason instanceof Error ? reason.message : "Could not read the ZIP bundle.");
+          setAudioLoadFailed(true);
+          return;
+        }
+      }
+      if (cancelled) return;
+      audio = new Audio();
+      audio.preload = "auto";
+      audio.loop = false;
+      audioRef.current = audio;
+      const handleReady = () => setAudioReady(true);
+      const handleError = () => setAudioLoadFailed(true);
+      audio.addEventListener("canplay", handleReady);
+      audio.addEventListener("error", handleError);
+      audio.src = audioUrl;
+      audio.load();
+      if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) setAudioReady(true);
+      return () => {
+        audio?.removeEventListener("canplay", handleReady);
+        audio?.removeEventListener("error", handleError);
+      };
     };
-  }, [store?.ar_audio_url, store?.slug]);
+    let removeAudioListeners: (() => void) | undefined;
+    void prepare().then(cleanup => { removeAudioListeners = cleanup; });
+    return () => {
+      cancelled = true;
+      audio?.pause();
+      removeAudioListeners?.();
+      if (audioRef.current === audio) audioRef.current = null;
+      if (modelObjectUrl) URL.revokeObjectURL(modelObjectUrl);
+      if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+    };
+  }, [store?.ar_audio_url, store?.iphone_usdz_url, store?.iphone_bundle_zip_url, store?.slug]);
 
   const apple = isApple();
   const android = isAndroid();
@@ -218,7 +317,7 @@ function PublicARStore({ slug }: { slug: string }) {
     const viewer = viewerRef.current;
     if (!store) return;
     if (apple) {
-      const usdzReady = Boolean(store.iphone_usdz_url?.trim());
+      const usdzReady = Boolean(store.iphone_usdz_url?.trim() || store.iphone_bundle_zip_url?.trim());
       setModelReady(usdzReady);
       setArReady(usdzReady);
       return;
@@ -360,7 +459,7 @@ function PublicARStore({ slug }: { slug: string }) {
       // iPhone uses the USDZ directly; it must not wait for the Android GLB
       // or model-viewer's WebXR capability checks.
       if (apple) {
-        const usdzUrl = store?.iphone_usdz_url?.trim();
+        const usdzUrl = resolvedIphoneUsdzUrl;
         if (!usdzUrl) {
           setArMessage("Այս խանութի համար iPhone-ի 3D մոդելը կարգավորված չէ։");
           return;
@@ -446,7 +545,7 @@ function PublicARStore({ slug }: { slug: string }) {
         className="santa-model-viewer"
         style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", display: "block", opacity: 0, visibility: "hidden", pointerEvents: "none", zIndex: 1, border: 0, background: "transparent" }}
         src={apple ? undefined : store.android_glb_url}
-        ios-src={store.iphone_usdz_url || undefined}
+        ios-src={resolvedIphoneUsdzUrl || undefined}
         alt="Interactive 3D Christmas surprise model"
         ar
         ar-modes={arModes}
@@ -460,11 +559,11 @@ function PublicARStore({ slug }: { slug: string }) {
       />
       {modelError && <p className="santa-notice" role="alert">{modelError}</p>}
       {supportedMobile ? (apple ? (
-        store.iphone_usdz_url && audioReady ? (
+        resolvedIphoneUsdzUrl && audioReady ? (
           <a
             className="santa-cta santa-quicklook-link"
             rel="ar"
-            href={store.iphone_usdz_url}
+            href={resolvedIphoneUsdzUrl}
             onClick={launchAR}
             aria-label="Բացել AR ցուցադրումը"
           >
@@ -492,7 +591,7 @@ function PublicARStore({ slug }: { slug: string }) {
       )) : (
         <div className="santa-cta santa-cta-disabled"><span>Այս հղումը բացիր iPhone-ով կամ Android-ով</span></div>
       )}
-      {arMessage && <p className="santa-notice" role="status">{arMessage}</p>}
+      {(bundleError || arMessage) && <p className="santa-notice" role="status">{bundleError || arMessage}</p>}
       <div className="santa-footnote"><span>✦</span> POINT · TAP · DISCOVER <span>✦</span></div>
     </section>
     <div className="santa-bottom" aria-hidden="true">MADE WITH CHRISTMAS MAGIC</div>
@@ -587,7 +686,7 @@ function AdminConsole() {
     setForm({
       name: store.name, slug: store.slug, android_glb_url: store.android_glb_url,
       ar_audio_url: store.ar_audio_url || "", iphone_usdz_url: store.iphone_usdz_url,
-      is_active: store.is_active
+      iphone_bundle_zip_url: store.iphone_bundle_zip_url || "", is_active: store.is_active
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -643,7 +742,8 @@ function AdminConsole() {
         <label style={fieldLabel}>Public slug<input style={field} value={form.slug} disabled={!!editing} onChange={e => setForm(v => ({ ...v, slug: slugify(e.target.value) }))} required /></label>
         <label style={fieldLabel}>Android · GLB URL<input style={field} type="url" placeholder="https://cdn.example.com/model.glb" value={form.android_glb_url} onChange={e => setForm(v => ({ ...v, android_glb_url: e.target.value }))} required /></label>
         <label style={fieldLabel}>Android · Audio URL (optional)<input style={field} type="url" placeholder="https://cdn.example.com/audio.mp3" value={form.ar_audio_url || ""} onChange={e => setForm(v => ({ ...v, ar_audio_url: e.target.value }))} /></label>
-        <label style={fieldLabel}>iPhone · USDZ Model URL<input style={field} type="url" placeholder="https://cdn.example.com/model.usdz" value={form.iphone_usdz_url} onChange={e => setForm(v => ({ ...v, iphone_usdz_url: e.target.value }))} required /></label>
+        <label style={fieldLabel}>iPhone · USDZ + Audio ZIP URL (test)<input style={field} type="url" placeholder="https://cdn.example.com/ar-bundle.zip" value={form.iphone_bundle_zip_url || ""} onChange={e => setForm(v => ({ ...v, iphone_bundle_zip_url: e.target.value }))} /></label>
+        <label style={fieldLabel}>iPhone · USDZ Model URL (legacy / optional with ZIP)<input style={field} type="url" placeholder="https://cdn.example.com/model.usdz" value={form.iphone_usdz_url} onChange={e => setForm(v => ({ ...v, iphone_usdz_url: e.target.value }))} required={!form.iphone_bundle_zip_url?.trim()} /></label>
         <label style={{ ...fieldLabel, display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={form.is_active} onChange={e => setForm(v => ({ ...v, is_active: e.target.checked }))} /> Public link active</label>
         {error && <p style={{ color: "#b33", fontSize: 13 }}>{error}</p>}
         <button style={primaryButton} disabled={busy || (!editing && stores.length >= 50)}>{busy ? "Saving…" : editing ? "Save changes" : "Create store & generate link"}</button>
