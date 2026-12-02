@@ -163,6 +163,8 @@ function PublicARStore({ slug }: { slug: string }) {
           void playAttempt.catch(() => setArMessage("Ձայնը չհաջողվեց սկսել առանձին ներդիրում։"));
         }
       }
+      // Ask the browser to keep the AR page in front; mobile Safari may ignore this.
+      try { popup.blur(); window.focus(); } catch { /* Focus control is browser-managed. */ }
       return true;
     } catch {
       if (popup && !popup.closed) {
