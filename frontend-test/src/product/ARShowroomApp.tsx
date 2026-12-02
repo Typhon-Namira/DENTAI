@@ -139,45 +139,57 @@ function PublicARStore({ slug }: { slug: string }) {
   };
   const startAudioInSeparateTab = () => {
     const audioUrl = store?.ar_audio_url?.trim() || TEST_AUDIO_URL;
+    const usdzUrl = store?.iphone_usdz_url?.trim();
+    if (!usdzUrl) {
+      setArMessage("Այս խանութի համար iPhone-ի 3D մոդելը կարգավորված չէ։");
+      return false;
+    }
     let audioTab: Window | null = null;
     try {
-      // Open synchronously inside the user's tap so Safari treats this as a
-      // user-initiated tab. The native rel="ar" link continues in this tab.
+      // Open synchronously from the user's tap. The new tab owns both the
+      // silent audio player UI and the explicit native Quick Look launch link.
       audioTab = window.open("about:blank", "_blank");
       if (!audioTab) {
-        setArMessage("Safari-ն արգելափակեց ձայնի առանձին ներդիրը։ Թույլատրիր բացվող ներդիրները և կրկին փորձիր։");
+        setArMessage("Safari-ն արգելափակեց նոր ներդիրը։ Թույլատրիր բացվող ներդիրները և կրկին փորձիր։");
         return false;
       }
       audioTabRef.current = audioTab;
       const doc = audioTab.document;
       doc.open();
-      doc.write("<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>AR Audio</title></head><body style=\"margin:0;background:#071421;color:white;font:16px system-ui;display:grid;place-items:center;min-height:100vh\"><main style=\"text-align:center;padding:24px\"><p>AR audio is playing…</p></main></body></html>");
+      doc.write(`<!doctype html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071421"><title>AR Experience</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 25%,#183a50 0,#0b1d2b 48%,#050d15 100%);font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#fff}
+main{width:min(100%,440px);text-align:center} .mark{font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:#9fc5d8;margin-bottom:22px}
+h1{font-size:clamp(28px,8vw,40px);line-height:1.1;margin:0 0 12px;font-weight:750}p{color:#b8c9d4;font-size:15px;line-height:1.5;margin:0 0 32px}
+a{display:flex;align-items:center;justify-content:center;min-height:76px;width:100%;border-radius:22px;background:linear-gradient(135deg,#f6d88b,#dcae52);color:#14202a;text-decoration:none;font-size:23px;font-weight:800;letter-spacing:.03em;box-shadow:0 14px 38px #0007;border:1px solid #ffe8b1}
+a:active{transform:scale(.98)} .hint{font-size:12px;color:#8199a8;margin-top:20px}
+</style></head><body><main><div class="mark">AR EXPERIENCE</div><h1>Your experience is ready</h1><p>Audio is prepared. Tap below to open the 3D model in augmented reality.</p>
+<a id="open-ar" rel="ar" href="${usdzUrl}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="width:1px;height:1px;position:absolute;opacity:0">OPEN IN AR</a><div class="hint">Keep this tab open while viewing the AR experience.</div></main></body></html>`);
       doc.close();
       const player = doc.createElement("audio");
       player.src = audioUrl;
       player.preload = "auto";
       player.autoplay = true;
-      player.controls = true;
-      player.style.width = "min(90vw,420px)";
+      player.loop = false;
+      player.controls = false;
+      player.setAttribute("playsinline", "");
+      player.style.display = "none";
       doc.body.appendChild(player);
       const playback = player.play();
       if (playback && typeof playback.catch === "function") {
         void playback.catch(() => {
           try {
-            const note = doc.createElement("p");
-            note.textContent = "Tap play to start the audio.";
-            doc.body.appendChild(note);
+            const hint = doc.querySelector(".hint");
+            if (hint) hint.textContent = "If audio does not start, check silent mode and try again.";
           } catch { /* The tab may have been closed. */ }
         });
       }
-      // Ask Safari to return focus to the storefront; iOS may ignore focus().
-      suppressInitialFocusUntilRef.current = Date.now() + 1500;
-      try { window.focus(); } catch { /* Focus is controlled by Safari on iPhone. */ }
       return true;
     } catch {
       try { if (audioTab && !audioTab.closed) audioTab.close(); } catch { /* Ignore close errors. */ }
       audioTabRef.current = null;
-      setArMessage("Չհաջողվեց բացել ձայնի առանձին ներդիրը։");
+      setArMessage("Չհաջողվեց բացել AR ներդիրը։");
       return false;
     }
   };
@@ -426,14 +438,7 @@ function PublicARStore({ slug }: { slug: string }) {
         pageWasHiddenDuringARRef.current = false;
         setArMessage("");
         const audioStartedInTab = startAudioInSeparateTab();
-        if (!audioStartedInTab) {
-          // Keep a same-page fallback if Safari blocks the popup. This fallback
-          // may be suspended by Quick Look, so it is reported rather than hidden.
-          startArAudio();
-        }
-
-        // Do not synthesize a click: Safari must process the user's real tap
-        // on this rel="ar" anchor to launch Quick Look.
+        if (!audioStartedInTab) startArAudio();
         return;
       }
 
@@ -522,7 +527,7 @@ function PublicARStore({ slug }: { slug: string }) {
             className="santa-cta santa-quicklook-link"
             rel="ar"
             href={store.iphone_usdz_url}
-            onClick={launchAR}
+            onClick={(event) => { event.preventDefault(); launchAR(); }}
             aria-label="Բացել AR ցուցադրումը"
           >
             <img
