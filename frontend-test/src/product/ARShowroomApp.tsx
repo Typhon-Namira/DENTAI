@@ -199,8 +199,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       const arLink = doc.getElementById("open-ar") as HTMLAnchorElement | null;
       const returnButton = doc.getElementById("return-home") as HTMLButtonElement | null;
       const loadingScreen = doc.getElementById("loading-screen") as HTMLDivElement | null;
-      const loadingLabel = doc.getElementById("loading-label") as HTMLDivElement | null;
-      if (!arLink || !returnButton || !loadingScreen || !loadingLabel) {
+      if (!arLink || !returnButton || !loadingScreen) {
         throw new Error("AR launch controls could not be created.");
       }
       returnButton.addEventListener("click", () => {
@@ -248,10 +247,8 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
             handleAudioStarted();
           }
         }).catch(() => {
-          // Keep the loading screen visible; AR must wait for audio playback.
-          loadingLabel.textContent = "Ձայնը չհաջողվեց բեռնել։";
-          const spinner = doc.getElementById("loading-spinner");
-          if (spinner) (spinner as HTMLDivElement).style.display = "none";
+          // Keep the loading indicator visible; the playing event remains
+          // responsible for hiding it when audio actually starts.
         });
       }
       return true;
