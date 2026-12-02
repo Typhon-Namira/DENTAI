@@ -208,15 +208,28 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         }
       });
       audioTab.addEventListener("pagehide", stopPlayer);
+      let quickLookLaunched = false;
+      const launchQuickLook = () => {
+        if (quickLookLaunched || audioTab?.closed) return;
+        quickLookLaunched = true;
+        // Start native Quick Look as soon as the browser confirms that audio
+        // playback has actually begun; the user never needs to wait manually.
+        arLink.click();
+      };
+      // iOS can background/suspend a new tab if Quick Look is opened before
+      // its audio element has started. Wait on the media start signal, not a
+      // fixed delay or countdown, so audio is already playing on AR entry.
+      player.addEventListener("playing", launchQuickLook, { once: true });
       const playback = player.play();
-      if (playback && typeof playback.catch === "function") {
-        void playback.catch(() => {
-          // Audio failure must not prevent the native AR launch.
+      if (playback && typeof playback.then === "function") {
+        void playback.then(launchQuickLook).catch(() => {
+          // Still allow AR to open if the audio URL or autoplay is unavailable.
+          launchQuickLook();
         });
+      } else {
+        // Older WebKit implementations may not return a playback promise.
+        // The "playing" event above will launch Quick Look when audio starts.
       }
-      // Launch Quick Look immediately from the tab opened by the user's tap.
-      // No countdown, intermediate screen, or timer is used.
-      arLink.click();
       return true;
     } catch {
       try { if (audioTab && !audioTab.closed) audioTab.close(); } catch { /* Ignore close errors. */ }
@@ -459,10 +472,6 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         const usdzUrl = store?.iphone_usdz_url?.trim();
         if (!usdzUrl) {
           setArMessage("Այս խանութի համար iPhone-ի 3D մոդելը կարգավորված չէ։");
-          return;
-        }
-        if (!audioReady && !audioLoadFailed) {
-          setArMessage("Ձայնը դեռ բեռնվում է։ Մի փոքր սպասիր։");
           return;
         }
         arLaunchPendingRef.current = true;
