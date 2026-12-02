@@ -149,7 +149,6 @@ function PublicARStore({ slug }: { slug: string }) {
       setArMessage("AR-ը բացվում է, բայց ձայնային ֆայլը հասանելի չէ։");
     }
   };
-  const [iphoneAudioOpened, setIphoneAudioOpened] = useState(false);
   const [modelReady, setModelReady] = useState(false);
   const [arReady, setArReady] = useState(false);
   const [arMessage, setArMessage] = useState("");
@@ -327,21 +326,6 @@ function PublicARStore({ slug }: { slug: string }) {
       return;
     }
     try {
-      // iPhone test flow: open the independent audio URL in a new Safari tab
-      // first. The customer starts playback there, returns to this tab, then
-      // taps again to launch the USDZ in Apple Quick Look.
-      if (apple && !iphoneAudioOpened) {
-        const audioUrl = store?.ar_audio_url?.trim() || TEST_AUDIO_URL;
-        const audioTab = window.open(audioUrl, "_blank");
-        if (!audioTab) {
-          setArMessage("برای آماده‌سازی صدا، اجازه بازشدن صفحه جدید در Safari را بده و دوباره تلاش کن.");
-          return;
-        }
-        setIphoneAudioOpened(true);
-        setArMessage("در صفحه جدید، پخش صدا را شروع کن؛ سپس به این صفحه برگرد و دوباره دکمه را بزن تا مدل در AR باز شود.");
-        return;
-      }
-
       // iPhone: launch Apple Quick Look with a native rel="ar" link directly
       // inside the tap handler. This avoids an async boundary in model-viewer's
       // activateAR() path and keeps Android's existing flow completely intact.
@@ -351,12 +335,13 @@ function PublicARStore({ slug }: { slug: string }) {
           setArMessage("فایل USDZ آیفون برای این فروشگاه تنظیم نشده است.");
           return;
         }
-        // Audio is intentionally playing in a separate Safari tab/player.
-        // Do not start or stop it from this page during the Quick Look handoff.
-        arLaunchPendingRef.current = false;
+        // Start audio from this tap, then launch Quick Look immediately.
+        // Stop the audio when the user returns from Quick Look.
+        arLaunchPendingRef.current = true;
         arSessionActiveRef.current = false;
         pageWasHiddenDuringARRef.current = false;
         setArMessage("");
+        startArAudio();
 
         const quickLookLink = document.createElement("a");
         quickLookLink.setAttribute("rel", "ar");
@@ -423,7 +408,7 @@ function PublicARStore({ slug }: { slug: string }) {
       <div className="santa-divider"><span>✧</span></div>
       <div className="santa-eyebrow">A MAGICAL MOMENT IS WAITING FOR YOU</div>
       <h1>Ձմեռ Պապը եկել է<br /><em>քեզ համար նվերով</em></h1>
-      <p className="santa-description">{apple ? (iphoneAudioOpened ? "Ձայնը պատրաստելուց հետո վերադարձիր այստեղ և սեղմիր կոճակը՝ Ձմեռ Պապին իրական միջավայրում տեսնելու համար։" : "Սեղմիր կոճակը՝ ձայնը նոր էջում բացելու համար։ Սկսիր նվերի ձայնը, վերադարձիր այստեղ և շարունակիր։") : "Հեռախոսդ ուղղիր դեպի ազատ տարածություն և սեղմիր ստորև գտնվող կոճակը։ Կբացվի տեսախցիկը, և Ձմեռ Պապը կհայտնվի հենց քո դիմաց՝ իր նվերով։"}</p>
+      <p className="santa-description">{apple ? "Սեղմիր կոճակը՝ նվերի ձայնը լսելու և Ձմեռ Պապին անմիջապես իրական միջավայրում տեսնելու համար։" : "Հեռախոսդ ուղղիր դեպի ազատ տարածություն և սեղմիր ստորև գտնվող կոճակը։ Կբացվի տեսախցիկը, և Ձմեռ Պապը կհայտնվի հենց քո դիմաց՝ իր նվերով։"}</p>
       <ModelViewer
         ref={viewerRef}
         className="santa-model-viewer"
@@ -450,7 +435,7 @@ function PublicARStore({ slug }: { slug: string }) {
           disabled={!modelReady || !arReady}
           aria-busy={!modelReady || !arReady}
         >
-          <span>{!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : apple && !iphoneAudioOpened ? "۱. آماده‌سازی صدا" : apple ? "۲. نمایش هدیه در AR" : "Բացել տեսախցիկը և ստանալ նվերը"}</span>
+          <span>{!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : apple ? "نمایش هدیه در AR" : "Բացել տեսախցիկը և ստանալ նվերը"}</span>
           <span className="santa-cta-arrow">↗</span>
         </button>
       ) : (
