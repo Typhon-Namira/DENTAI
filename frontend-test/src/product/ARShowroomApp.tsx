@@ -155,6 +155,11 @@ function PublicARStore({ slug }: { slug: string }) {
       }
       audioTabRef.current = audioTab;
       const doc = audioTab.document;
+      // Paint the destination tab dark immediately, even before its new document is parsed.
+      try {
+        doc.documentElement.style.backgroundColor = "#071421";
+        if (doc.body) doc.body.style.backgroundColor = "#071421";
+      } catch { /* The new browsing context may not have a body yet. */ }
       doc.open();
       doc.write(`<!doctype html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071421"><title>AR Experience</title>
@@ -198,10 +203,13 @@ main{width:min(100%,440px);text-align:center}.countdown{font-size:clamp(112px,32
         if (doc.visibilityState === "hidden") {
           audioWasBackgrounded = true;
         } else if (audioWasBackgrounded) {
-          // Quick Look backgrounds this tab while AR is active. Stop only
-          // when the user returns from AR, not when the AR link is tapped.
+          // Quick Look backgrounds this tab while AR is active. Stop playback,
+          // then close this script-opened tab so Safari returns to the storefront.
           stopPlayer();
           audioWasBackgrounded = false;
+          window.setTimeout(() => {
+            try { window.close(); } catch { /* Safari may decline to close a tab. */ }
+          }, 120);
         }
       });
       audioTab.addEventListener("pagehide", stopPlayer);
