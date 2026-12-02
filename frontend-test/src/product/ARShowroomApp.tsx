@@ -87,7 +87,7 @@ function PublicARStore({ slug }: { slug: string }) {
     const clips: string[] = viewer.availableAnimations || [];
     if (!clips.includes("Greeting") || !clips.includes("Dance Simple")) {
       animationPhaseRef.current = null;
-      setArMessage("فایل GLB باید هر دو انیمیشن Greeting و Dance Simple را داشته باشد.");
+      setArMessage("GLB մոդելը պետք է պարունակի Greeting և Dance Simple անիմացիաները։");
       return;
     }
     greetingCountRef.current = 0;
@@ -465,12 +465,12 @@ function PublicARStore({ slug }: { slug: string }) {
       {supportedMobile ? (
         <button
           type="button"
-          className={"santa-cta" + ((apple ? (!store?.iphone_usdz_url || (!audioReady && !audioLoadFailed)) : (!modelReady || !arReady)) ? " santa-cta-waiting" : "")}
+          className={"santa-cta" + ((apple ? (!store?.iphone_usdz_url || !audioReady) : (!modelReady || !arReady)) ? " santa-cta-waiting" : "")}
           onClick={launchAR}
-          disabled={apple ? (!store?.iphone_usdz_url || (!audioReady && !audioLoadFailed)) : (!modelReady || !arReady)}
+          disabled={apple ? (!store?.iphone_usdz_url || !audioReady) : (!modelReady || !arReady)}
           aria-busy={apple ? (!audioReady && !audioLoadFailed) : (!modelReady || !arReady)}
         >
-          <span>{apple ? (!audioReady && !audioLoadFailed ? "Ձայնը պատրաստվում է…" : "Բացել AR ցուցադրումը") : (!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : "Բացել տեսախցիկը և ստանալ նվերը")}</span>
+          <span>{apple ? (!audioReady ? (audioLoadFailed ? "Ձայնը չբեռնվեց" : "Ձայնը պատրաստվում է…") : "Բացել AR ցուցադրումը") : (!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : "Բացել տեսախցիկը և ստանալ նվերը")}</span>
           <span className="santa-cta-arrow">↗</span>
         </button>
       ) : (
