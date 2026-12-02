@@ -366,20 +366,8 @@ function PublicARStore({ slug }: { slug: string }) {
         setArMessage("");
         startArAudio();
 
-        const quickLookLink = document.createElement("a");
-        quickLookLink.setAttribute("rel", "ar");
-        quickLookLink.href = usdzUrl;
-        quickLookLink.style.position = "fixed";
-        quickLookLink.style.left = "-10000px";
-        quickLookLink.style.width = "1px";
-        quickLookLink.style.height = "1px";
-        const quickLookImage = document.createElement("img");
-        quickLookImage.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
-        quickLookImage.alt = "Բացել 3D մոդելը AR ռեժիմում";
-        quickLookLink.appendChild(quickLookImage);
-        document.body.appendChild(quickLookLink);
-        quickLookLink.click();
-        quickLookLink.remove();
+        // The visible rel="ar" anchor is activated by the user's real tap.
+        // Quick Look may ignore a synthetic click on a hidden anchor in iOS.
         return;
       }
 
@@ -462,18 +450,43 @@ function PublicARStore({ slug }: { slug: string }) {
         environment-image="neutral"
       />
       {modelError && <p className="santa-notice" role="alert">{modelError}</p>}
-      {supportedMobile ? (
+      {supportedMobile ? (apple ? (
+        store.iphone_usdz_url && audioReady ? (
+          <a
+            className="santa-cta"
+            rel="ar"
+            href={store.iphone_usdz_url}
+            onClick={launchAR}
+            aria-label="Բացել AR ցուցադրումը"
+          >
+            <img
+              src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+              alt=""
+              aria-hidden="true"
+              width="1"
+              height="1"
+              style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
+            />
+            <span>Բացել AR ցուցադրումը</span>
+            <span className="santa-cta-arrow">↗</span>
+          </a>
+        ) : (
+          <button type="button" className="santa-cta santa-cta-waiting" disabled aria-busy="true">
+            <span>{audioLoadFailed ? "Ձայնը չբեռնվեց" : "Ձայնը պատրաստվում է…"}</span>
+          </button>
+        )
+      ) : (
         <button
           type="button"
-          className={"santa-cta" + ((apple ? (!store?.iphone_usdz_url || !audioReady) : (!modelReady || !arReady)) ? " santa-cta-waiting" : "")}
+          className={"santa-cta" + ((!modelReady || !arReady) ? " santa-cta-waiting" : "")}
           onClick={launchAR}
-          disabled={apple ? (!store?.iphone_usdz_url || !audioReady) : (!modelReady || !arReady)}
-          aria-busy={apple ? (!audioReady && !audioLoadFailed) : (!modelReady || !arReady)}
+          disabled={!modelReady || !arReady}
+          aria-busy={!modelReady || !arReady}
         >
-          <span>{apple ? (!audioReady ? (audioLoadFailed ? "Ձայնը չբեռնվեց" : "Ձայնը պատրաստվում է…") : "Բացել AR ցուցադրումը") : (!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : "Բացել տեսախցիկը և ստանալ նվերը")}</span>
+          <span>{!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : "Բացել տեսախցիկը և ստանալ նվերը"}</span>
           <span className="santa-cta-arrow">↗</span>
         </button>
-      ) : (
+      )) : (
         <div className="santa-cta santa-cta-disabled"><span>Այս հղումը բացիր iPhone-ով կամ Android-ով</span></div>
       )}
       {arMessage && <p className="santa-notice" role="status">{arMessage}</p>}
