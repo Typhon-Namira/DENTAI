@@ -59,6 +59,7 @@ function PublicARStore({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(true);
   const viewerRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioTabRef = useRef<Window | null>(null);
   const arLaunchPendingRef = useRef(false);
   const arSessionActiveRef = useRef(false);
   const pageWasHiddenDuringARRef = useRef(false);
@@ -127,9 +128,56 @@ function PublicARStore({ slug }: { slug: string }) {
   };
   const stopArAudio = () => {
     const audio = audioRef.current;
-    if (!audio) return;
-    audio.pause();
-    try { audio.currentTime = 0; } catch { /* Ignore media reset errors. */ }
+    if (audio) {
+      audio.pause();
+      try { audio.currentTime = 0; } catch { /* Ignore media reset errors. */ }
+    }
+    const audioTab = audioTabRef.current;
+    audioTabRef.current = null;
+    try { if (audioTab && !audioTab.closed) audioTab.close(); } catch { /* The browser may prevent closing a tab it no longer considers script-opened. */ }
+  };
+  const startAudioInSeparateTab = () => {
+    const audioUrl = store?.ar_audio_url?.trim() || TEST_AUDIO_URL;
+    let audioTab: Window | null = null;
+    try {
+      // Open synchronously inside the user's tap so Safari treats this as a
+      // user-initiated tab. The native rel="ar" link continues in this tab.
+      audioTab = window.open("about:blank", "_blank");
+      if (!audioTab) {
+        setArMessage("Safari-ն արգելափակեց ձայնի առանձին ներդիրը։ Թույլատրիր բացվող ներդիրները և կրկին փորձիր։");
+        return false;
+      }
+      audioTabRef.current = audioTab;
+      const doc = audioTab.document;
+      doc.open();
+      doc.write("<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>AR Audio</title></head><body style=\"margin:0;background:#071421;color:white;font:16px system-ui;display:grid;place-items:center;min-height:100vh\"><main style=\"text-align:center;padding:24px\"><p>AR audio is playing…</p></main></body></html>");
+      doc.close();
+      const player = doc.createElement("audio");
+      player.src = audioUrl;
+      player.preload = "auto";
+      player.autoplay = true;
+      player.controls = true;
+      player.style.width = "min(90vw,420px)";
+      doc.body.appendChild(player);
+      const playback = player.play();
+      if (playback && typeof playback.catch === "function") {
+        void playback.catch(() => {
+          try {
+            const note = doc.createElement("p");
+            note.textContent = "Tap play to start the audio.";
+            doc.body.appendChild(note);
+          } catch { /* The tab may have been closed. */ }
+        });
+      }
+      // Ask Safari to return focus to the storefront; iOS may ignore focus().
+      try { window.focus(); } catch { /* Focus is controlled by Safari on iPhone. */ }
+      return true;
+    } catch {
+      try { if (audioTab && !audioTab.closed) audioTab.close(); } catch { /* Ignore close errors. */ }
+      audioTabRef.current = null;
+      setArMessage("Չհաջողվեց բացել ձայնի առանձին ներդիրը։");
+      return false;
+    }
   };
   const [audioReady, setAudioReady] = useState(false);
   const [audioLoadFailed, setAudioLoadFailed] = useState(false);
@@ -373,10 +421,15 @@ function PublicARStore({ slug }: { slug: string }) {
         arSessionActiveRef.current = false;
         pageWasHiddenDuringARRef.current = false;
         setArMessage("");
-        startArAudio();
+        const audioStartedInTab = startAudioInSeparateTab();
+        if (!audioStartedInTab) {
+          // Keep a same-page fallback if Safari blocks the popup. This fallback
+          // may be suspended by Quick Look, so it is reported rather than hidden.
+          startArAudio();
+        }
 
-        // The visible rel="ar" anchor is activated by the user's real tap.
-        // Quick Look may ignore a synthetic click on a hidden anchor in iOS.
+        // Do not synthesize a click: Safari must process the user's real tap
+        // on this rel="ar" anchor to launch Quick Look.
         return;
       }
 
