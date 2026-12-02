@@ -59,7 +59,6 @@ function PublicARStore({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(true);
   const viewerRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioPopupRef = useRef<Window | null>(null);
   const arLaunchPendingRef = useRef(false);
   const arSessionActiveRef = useRef(false);
   const pageWasHiddenDuringARRef = useRef(false);
@@ -128,52 +127,9 @@ function PublicARStore({ slug }: { slug: string }) {
   };
   const stopArAudio = () => {
     const audio = audioRef.current;
-    if (audio) {
-      audio.pause();
-      try { audio.currentTime = 0; } catch { /* Ignore media reset errors. */ }
-    }
-    const popup = audioPopupRef.current;
-    audioPopupRef.current = null;
-    if (popup && !popup.closed) {
-      try { popup.close(); } catch { /* Safari may deny closing a tab it no longer owns. */ }
-    }
-  };
-
-  // Open a dedicated, visually blank audio tab directly from the user's tap.
-  // Keep its Window reference so it can be closed when the user returns from AR.
-  const startAudioInSeparateTab = () => {
-    const audioUrl = store?.ar_audio_url?.trim() || TEST_AUDIO_URL;
-    let popup: Window | null = null;
-    try {
-      popup = window.open("", "arAudioPlayback");
-      if (!popup) {
-        setArMessage("Ձայնային ներդիրը արգելափակվել է։ Թույլատրի՛ր pop-up-երը և կրկին փորձիր։");
-        return false;
-      }
-      audioPopupRef.current = popup;
-      const safeUrl = audioUrl.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-      popup.document.open();
-      popup.document.write(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title></title><style>html,body{margin:0;width:100%;height:100%;background:#000}audio{display:none}</style></head><body><audio id="ar-audio" autoplay playsinline src="${safeUrl}"></audio></body></html>`);
-      popup.document.close();
-      const player = popup.document.getElementById("ar-audio") as HTMLAudioElement | null;
-      if (player) {
-        player.autoplay = true;
-        const playAttempt = player.play();
-        if (playAttempt && typeof playAttempt.catch === "function") {
-          void playAttempt.catch(() => setArMessage("Ձայնը չհաջողվեց սկսել առանձին ներդիրում։"));
-        }
-      }
-      // Ask the browser to keep the AR page in front; mobile Safari may ignore this.
-      try { popup.blur(); window.focus(); } catch { /* Focus control is browser-managed. */ }
-      return true;
-    } catch {
-      if (popup && !popup.closed) {
-        try { popup.close(); } catch { /* Ignore popup cleanup errors. */ }
-      }
-      audioPopupRef.current = null;
-      setArMessage("Չհաջողվեց բացել ձայնային ներդիրը։");
-      return false;
-    }
+    if (!audio) return;
+    audio.pause();
+    try { audio.currentTime = 0; } catch { /* Ignore media reset errors. */ }
   };
   const [audioReady, setAudioReady] = useState(false);
   const [audioLoadFailed, setAudioLoadFailed] = useState(false);
@@ -417,9 +373,10 @@ function PublicARStore({ slug }: { slug: string }) {
         arSessionActiveRef.current = false;
         pageWasHiddenDuringARRef.current = false;
         setArMessage("");
-        // Start audio in its own tab from the same trusted user gesture.
-        // Quick Look is then opened by the native rel="ar" anchor navigation.
-        if (!startAudioInSeparateTab()) return;
+        startArAudio();
+
+        // The visible rel="ar" anchor is activated by the user's real tap.
+        // Quick Look may ignore a synthetic click on a hidden anchor in iOS.
         return;
       }
 
