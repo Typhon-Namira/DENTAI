@@ -131,22 +131,26 @@ function PublicARStore({ slug }: { slug: string }) {
     audio.pause();
     try { audio.currentTime = 0; } catch { /* Ignore media reset errors. */ }
   };
+  const [audioReady, setAudioReady] = useState(false);
+  const [audioLoadFailed, setAudioLoadFailed] = useState(false);
   const startArAudio = () => {
-    const audioUrl = store?.ar_audio_url?.trim() || TEST_AUDIO_URL;
+    const audio = audioRef.current;
+    if (!audio || audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      setArMessage("Ձայնը դեռ պատրաստ չէ։ Մի պահ սպասիր և կրկին փորձիր։");
+      return false;
+    }
     try {
-      if (!audioRef.current) audioRef.current = new Audio();
-      const audio = audioRef.current;
-      if (audio.src !== new URL(audioUrl, window.location.href).href) {
-        audio.src = audioUrl;
-      }
-      audio.preload = "auto";
-      audio.loop = false;
+      const audioSession = (navigator as any).audioSession;
+      if (audioSession) audioSession.type = "playback";
+      audio.pause();
       audio.currentTime = 0;
       void audio.play().catch(() => {
-        setArMessage("AR-ը բացվում է, բայց ձայնը չհաջողվեց սկսել։ Ստուգիր AR Audio URL-ը և ձայնի հասանելիությունը։");
+        setArMessage("Ձայնը չհաջողվեց սկսել։ Ստուգիր ձայնային ֆայլի հղումը։");
       });
+      return true;
     } catch {
-      setArMessage("AR-ը բացվում է, բայց ձայնային ֆայլը հասանելի չէ։");
+      setArMessage("Ձայնային ֆայլը հասանելի չէ։");
+      return false;
     }
   };
   const [modelReady, setModelReady] = useState(false);
@@ -171,6 +175,30 @@ function PublicARStore({ slug }: { slug: string }) {
     return () => { live = false; };
   }, [slug]);
 
+  useEffect(() => {
+    if (!store) return;
+    const audioUrl = store.ar_audio_url?.trim() || TEST_AUDIO_URL;
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.loop = false;
+    audioRef.current = audio;
+    setAudioReady(false);
+    setAudioLoadFailed(false);
+    const handleReady = () => setAudioReady(true);
+    const handleError = () => setAudioLoadFailed(true);
+    audio.addEventListener("canplay", handleReady);
+    audio.addEventListener("error", handleError);
+    audio.src = audioUrl;
+    audio.load();
+    if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) setAudioReady(true);
+    return () => {
+      audio.pause();
+      audio.removeEventListener("canplay", handleReady);
+      audio.removeEventListener("error", handleError);
+      if (audioRef.current === audio) audioRef.current = null;
+    };
+  }, [store?.ar_audio_url, store?.slug]);
+
   const apple = isApple();
   const android = isAndroid();
   const supportedMobile = apple || android;
@@ -179,7 +207,14 @@ function PublicARStore({ slug }: { slug: string }) {
   // detection need a real layout box before activateAR() can start a session.
   useEffect(() => {
     const viewer = viewerRef.current;
-    if (!viewer || !store) return;
+    if (!store) return;
+    if (apple) {
+      const usdzReady = Boolean(store.iphone_usdz_url?.trim());
+      setModelReady(usdzReady);
+      setArReady(usdzReady);
+      return;
+    }
+    if (!viewer) return;
     let disposed = false;
     let readinessTimer = 0;
     let attempts = 0;
@@ -312,31 +347,19 @@ function PublicARStore({ slug }: { slug: string }) {
 
   // Keep activateAR() synchronous with the tap to preserve the browser gesture.
   const launchAR = () => {
-    const viewer = viewerRef.current;
-    if (!viewer) {
-      setArMessage("AR ցուցադրիչը դեռ պատրաստ չէ։ Խնդրում ենք թարմացնել էջը։");
-      return;
-    }
-    if (!viewer.loaded) {
-      setArMessage("Մոդելը դեռ բեռնվում է։ Մի պահ սպասիր և կրկին սեղմիր։");
-      return;
-    }
-    if (!viewer.canActivateAR) {
-      setArMessage("Այս սարքում AR ռեժիմը դեռ հասանելի չէ։ Ստուգիր AR ծառայությունները և փորձիր Chrome-ով։");
-      return;
-    }
     try {
-      // iPhone: launch Apple Quick Look with a native rel="ar" link directly
-      // inside the tap handler. This avoids an async boundary in model-viewer's
-      // activateAR() path and keeps Android's existing flow completely intact.
+      // iPhone uses the USDZ directly; it must not wait for the Android GLB
+      // or model-viewer's WebXR capability checks.
       if (apple) {
         const usdzUrl = store?.iphone_usdz_url?.trim();
         if (!usdzUrl) {
-          setArMessage("فایل USDZ آیفون برای این فروشگاه تنظیم نشده است.");
+          setArMessage("Այս խանութի համար iPhone-ի 3D մոդելը կարգավորված չէ։");
           return;
         }
-        // Start audio from this tap, then launch Quick Look immediately.
-        // Stop the audio when the user returns from Quick Look.
+        if (!audioReady && !audioLoadFailed) {
+          setArMessage("Ձայնը դեռ բեռնվում է։ Մի փոքր սպասիր։");
+          return;
+        }
         arLaunchPendingRef.current = true;
         arSessionActiveRef.current = false;
         pageWasHiddenDuringARRef.current = false;
@@ -346,10 +369,13 @@ function PublicARStore({ slug }: { slug: string }) {
         const quickLookLink = document.createElement("a");
         quickLookLink.setAttribute("rel", "ar");
         quickLookLink.href = usdzUrl;
-        quickLookLink.style.display = "none";
+        quickLookLink.style.position = "fixed";
+        quickLookLink.style.left = "-10000px";
+        quickLookLink.style.width = "1px";
+        quickLookLink.style.height = "1px";
         const quickLookImage = document.createElement("img");
         quickLookImage.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
-        quickLookImage.alt = "Open Christmas model in AR";
+        quickLookImage.alt = "Բացել 3D մոդելը AR ռեժիմում";
         quickLookLink.appendChild(quickLookImage);
         document.body.appendChild(quickLookLink);
         quickLookLink.click();
@@ -357,24 +383,33 @@ function PublicARStore({ slug }: { slug: string }) {
         return;
       }
 
+      const viewer = viewerRef.current;
+      if (!viewer) {
+        setArMessage("AR ցուցադրիչը դեռ պատրաստ չէ։ Թարմացրու էջը։");
+        return;
+      }
+      if (!viewer.loaded) {
+        setArMessage("Մոդելը դեռ բեռնվում է։ Մի փոքր սպասիր։");
+        return;
+      }
+      if (!viewer.canActivateAR) {
+        setArMessage("Այս սարքում AR ռեժիմը հասանելի չէ։ Ստուգիր AR ծառայությունները։");
+        return;
+      }
+
       setArMessage("");
       arLaunchPendingRef.current = true;
       arSessionActiveRef.current = false;
       pageWasHiddenDuringARRef.current = false;
-
-      // Start the shared store audio directly from the same tap as AR.
-      // Do not await play(): activateAR() must remain synchronous to retain
-      // the browser's user-gesture permission.
       startArAudio();
-
       const activation = viewer.activateAR();
       if (activation && typeof activation.catch === "function") {
         activation.catch((reason: unknown) => {
-          setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց սկսել AR սեսիան։");
+          setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց սկսել AR ցուցադրումը։");
         });
       }
     } catch (reason) {
-      setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց բացել AR-ը։");
+      setArMessage(reason instanceof Error ? reason.message : "Չհաջողվեց բացել AR ցուցադրումը։");
     }
   };
 
@@ -413,7 +448,7 @@ function PublicARStore({ slug }: { slug: string }) {
         ref={viewerRef}
         className="santa-model-viewer"
         style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", display: "block", opacity: 0, visibility: "hidden", pointerEvents: "none", zIndex: 1, border: 0, background: "transparent" }}
-        src={store.android_glb_url}
+        src={apple ? undefined : store.android_glb_url}
         ios-src={store.iphone_usdz_url || undefined}
         alt="Interactive 3D Christmas surprise model"
         ar
@@ -430,12 +465,12 @@ function PublicARStore({ slug }: { slug: string }) {
       {supportedMobile ? (
         <button
           type="button"
-          className={"santa-cta" + ((!modelReady || !arReady) ? " santa-cta-waiting" : "")}
+          className={"santa-cta" + ((apple ? (!store?.iphone_usdz_url || (!audioReady && !audioLoadFailed)) : (!modelReady || !arReady)) ? " santa-cta-waiting" : "")}
           onClick={launchAR}
-          disabled={!modelReady || !arReady}
-          aria-busy={!modelReady || !arReady}
+          disabled={apple ? (!store?.iphone_usdz_url || (!audioReady && !audioLoadFailed)) : (!modelReady || !arReady)}
+          aria-busy={apple ? (!audioReady && !audioLoadFailed) : (!modelReady || !arReady)}
         >
-          <span>{!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : apple ? "نمایش هدیه در AR" : "Բացել տեսախցիկը և ստանալ նվերը"}</span>
+          <span>{apple ? (!audioReady && !audioLoadFailed ? "Ձայնը պատրաստվում է…" : "Բացել AR ցուցադրումը") : (!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : "Բացել տեսախցիկը և ստանալ նվերը")}</span>
           <span className="santa-cta-arrow">↗</span>
         </button>
       ) : (
