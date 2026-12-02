@@ -191,6 +191,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       player.style.display = "none";
       doc.body.appendChild(player);
       let audioWasBackgrounded = false;
+      let returnedFromAR = false;
       const stopPlayer = () => {
         player.pause();
         try { player.currentTime = 0; } catch { /* Ignore media reset errors. */ }
@@ -198,45 +199,60 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       const arLink = doc.getElementById("open-ar") as HTMLAnchorElement | null;
       const returnButton = doc.getElementById("return-home") as HTMLButtonElement | null;
       const loadingScreen = doc.getElementById("loading-screen") as HTMLDivElement | null;
-      if (!arLink || !returnButton || !loadingScreen) throw new Error("AR launch controls could not be created.");
+      const loadingLabel = doc.getElementById("loading-label") as HTMLDivElement | null;
+      if (!arLink || !returnButton || !loadingScreen || !loadingLabel) {
+        throw new Error("AR launch controls could not be created.");
+      }
       returnButton.addEventListener("click", () => {
         stopPlayer();
         try { audioTab?.close(); } catch { /* Safari may decline to close a tab. */ }
       });
+      const showReturnButton = () => {
+        if (!audioWasBackgrounded || returnedFromAR) return;
+        returnedFromAR = true;
+        stopPlayer();
+        loadingScreen.hidden = true;
+        returnButton.hidden = false;
+      };
       doc.addEventListener("visibilitychange", () => {
         if (doc.visibilityState === "hidden") {
-          audioWasBackgrounded = true;
-        } else if (audioWasBackgrounded) {
-          // Quick Look has returned to this tab: stop audio and reveal the
-          // explicit Armenian action that closes this tab back to the store.
-          stopPlayer();
-          audioWasBackgrounded = false;
-          loadingScreen.hidden = true;
-          returnButton.hidden = false;
+          if (quickLookLaunched) audioWasBackgrounded = true;
+        } else {
+          showReturnButton();
         }
       });
+      // Safari may restore Quick Look without a reliable visibilitychange
+      // sequence, so also detect the tab regaining focus or being shown.
+      audioTab.addEventListener("focus", showReturnButton);
+      audioTab.addEventListener("pageshow", showReturnButton);
       audioTab.addEventListener("pagehide", stopPlayer);
       let quickLookLaunched = false;
       const launchQuickLook = () => {
         if (quickLookLaunched || audioTab?.closed) return;
         quickLookLaunched = true;
-        // Start native Quick Look as soon as the browser confirms that audio
-        // playback has actually begun; the user never needs to wait manually.
         arLink.click();
       };
-      // iOS can background/suspend a new tab if Quick Look is opened before
-      // its audio element has started. Wait on the media start signal, not a
-      // fixed delay or countdown, so audio is already playing on AR entry.
-      player.addEventListener("playing", launchQuickLook, { once: true });
+      const handleAudioStarted = () => {
+        // The loading indicator is only for audio startup. Remove it as soon
+        // as playback really begins, immediately before opening Quick Look.
+        loadingScreen.hidden = true;
+        launchQuickLook();
+      };
+      // Do not open AR merely because the second tab was created or play()
+      // was requested. Wait until the audio is genuinely playing.
+      player.addEventListener("playing", handleAudioStarted, { once: true });
       const playback = player.play();
       if (playback && typeof playback.then === "function") {
-        void playback.then(launchQuickLook).catch(() => {
-          // Still allow AR to open if the audio URL or autoplay is unavailable.
-          launchQuickLook();
+        void playback.then(() => {
+          if (!player.paused && player.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+            handleAudioStarted();
+          }
+        }).catch(() => {
+          // Keep the loading screen visible; AR must wait for audio playback.
+          loadingLabel.textContent = "Ձայնը չհաջողվեց բեռնել։";
+          const spinner = doc.getElementById("loading-spinner");
+          if (spinner) (spinner as HTMLDivElement).style.display = "none";
         });
-      } else {
-        // Older WebKit implementations may not return a playback promise.
-        // The "playing" event above will launch Quick Look when audio starts.
       }
       return true;
     } catch {
