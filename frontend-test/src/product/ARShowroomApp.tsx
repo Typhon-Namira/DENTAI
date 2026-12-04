@@ -44,6 +44,16 @@ function isApple() {
   return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
+// Safari does not expose a reliable iPhone model identifier. Limit this
+// fallback to the reported iOS 26.1 Safari user-agent after preload failure.
+function isIOS26_1Safari() {
+  const ua = navigator.userAgent;
+  const iosDevice = /iPhone|iPad|iPod/i.test(ua);
+  const iosVersion = /OS 26_1(?:_\d+)? like Mac OS X/i.test(ua);
+  const safari = /Safari\//i.test(ua) &&
+    !/(CriOS|FxiOS|EdgiOS|OPiOS|GSA|DuckDuckGo)/i.test(ua);
+  return iosDevice && iosVersion && safari;
+}
 function isAndroid() { return /Android/i.test(navigator.userAgent); }
 
 export function ARShowroomApp() {
@@ -538,7 +548,7 @@ a:active{transform:scale(.98)} .hint{font-size:12px;color:#8199a8;margin-top:20p
       />
       {modelError && <p className="santa-notice" role="alert">{modelError}</p>}
       {supportedMobile ? (apple ? (
-        store.iphone_usdz_url && audioReady ? (
+        store.iphone_usdz_url && (audioReady || (isIOS26_1Safari() && audioLoadFailed)) ? (
           <a
             className="santa-cta santa-quicklook-link"
             rel="ar"
