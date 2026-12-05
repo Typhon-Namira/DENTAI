@@ -564,6 +564,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
 
   // Keep activateAR() synchronous with the tap to preserve the browser gesture.
   const launchAR = () => {
+    addIOSDiagnostic("main-cta-clicked", { audioReady, audioLoadFailed });
     try {
       // iPhone uses the USDZ directly; it must not wait for the Android GLB
       // or model-viewer's WebXR capability checks.
@@ -683,7 +684,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
               actionTaken: "diagnostics-only; AR/audio launch was not attempted"
             })}
           >
-            <span>Ձայնը չբեռնվեց · ثبت diagnostic</span>
+            <span>Ձայնը չբեռնվեց · ثبت گزارش خطا</span>
           </button>
         ) : (
           <button type="button" className="santa-cta santa-cta-waiting" disabled aria-busy="true">
@@ -711,7 +712,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
           <p style={{ margin: "6px 0" }}>این بخش فقط اطلاعات فنی را ثبت می‌کند و هیچ درخواست اجرای AR یا صدا ارسال نمی‌کند.</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
             <button type="button" onClick={() => addIOSDiagnostic("manual-snapshot")} style={{ padding: "7px 9px" }}>ثبت وضعیت فعلی</button>
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(iosDiagnosticLog.join("\\n\\n"))} style={{ padding: "7px 9px" }}>کپی گزارش</button>
+            <button type="button" onClick={() => void navigator.clipboard?.writeText(iosDiagnosticLog.join("\n\n"))} style={{ padding: "7px 9px" }}>کپی گزارش</button>
           </div>
           <pre style={{ maxHeight: 280, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 10, lineHeight: 1.45, margin: 0 }}>{iosDiagnosticLog.length ? iosDiagnosticLog.join("\\n\\n") : "هنوز رویدادی ثبت نشده است."}</pre>
         </section>
