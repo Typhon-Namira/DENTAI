@@ -1,0 +1,387 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Noto+Serif+Armenian:wght@500;600;700;800&display=swap');
+
+.christmas-gift-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 28px 18px max(28px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  color: #fff7e8;
+  background:
+    radial-gradient(ellipse at 50% 43%, rgba(42, 45, 53, .42) 0%, rgba(7, 9, 14, .88) 48%, #020307 100%),
+    #020307;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.christmas-gift-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 47%, transparent 0%, rgba(0,0,0,.22) 48%, rgba(0,0,0,.88) 100%);
+}
+.christmas-gift-spotlight {
+  position: absolute;
+  z-index: -2;
+  top: 4%;
+  left: 50%;
+  width: min(105vw, 760px);
+  height: min(105vw, 760px);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, rgba(255, 220, 164, .19) 0%, rgba(207, 160, 99, .09) 28%, rgba(130, 145, 173, .035) 50%, transparent 72%);
+  filter: blur(10px);
+}
+.christmas-gift-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.christmas-gift-snow i {
+  position: absolute;
+  top: -20px;
+  display: block;
+  border-radius: 50%;
+  background: rgba(255,255,255,.88);
+  box-shadow: 0 0 7px rgba(225,238,255,.45);
+  animation: christmas-gift-snowfall linear infinite;
+}
+@keyframes christmas-gift-snowfall {
+  0% { transform: translate3d(0,-4vh,0); opacity: 0; }
+  12% { opacity: .7; }
+  88% { opacity: .5; }
+  100% { transform: translate3d(13px,108vh,0); opacity: 0; }
+}
+.christmas-gift-stage {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 520px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: christmas-gift-stage-in .8s ease-out both;
+}
+@keyframes christmas-gift-stage-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.christmas-gift-heading {
+  margin: 0 0 8px;
+  color: rgba(246, 221, 185, .78);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 3.2px;
+  text-shadow: 0 2px 12px #000;
+}
+.christmas-gift-scene {
+  position: relative;
+  width: min(100%, 430px);
+  height: clamp(360px, 64vh, 500px);
+  display: grid;
+  place-items: end center;
+  perspective: 1100px;
+}
+.christmas-gift-halo {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  width: 360px;
+  height: 310px;
+  max-width: 100%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(242, 188, 112, .22), rgba(183, 112, 60, .08) 38%, transparent 72%);
+  filter: blur(24px);
+  animation: christmas-gift-glow 3.4s ease-in-out both;
+}
+@keyframes christmas-gift-glow {
+  0%, 35% { opacity: .2; transform: translateX(-50%) scale(.86); }
+  75%, 100% { opacity: 1; transform: translateX(-50%) scale(1.06); }
+}
+.christmas-gift-box {
+  position: relative;
+  width: min(78vw, 286px);
+  height: 205px;
+  margin-bottom: 38px;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 28px 34px rgba(0,0,0,.68));
+}
+.christmas-gift-box-body {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 258px;
+  max-width: 100%;
+  height: 146px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid rgba(255, 209, 158, .2);
+  border-radius: 5px 5px 13px 13px;
+  background:
+    linear-gradient(105deg, rgba(255,255,255,.13), transparent 18%, transparent 70%, rgba(0,0,0,.24)),
+    repeating-linear-gradient(118deg, rgba(255,255,255,.018) 0 1px, rgba(0,0,0,.018) 1px 2px),
+    linear-gradient(135deg, #9c1d2b 0%, #6f0b19 46%, #3b0710 100%);
+  box-shadow: inset 0 2px 13px rgba(255,255,255,.11), inset 0 -16px 24px rgba(0,0,0,.22), 0 18px 28px rgba(0,0,0,.45);
+}
+.christmas-gift-box-body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0 47%, rgba(0,0,0,.16) 49%, rgba(255,255,255,.08) 50%, transparent 53%);
+}
+.christmas-gift-box-body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .18;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.24'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+}
+.christmas-gift-ribbon-front {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 0;
+  width: 34px;
+  height: 100%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #80521f 0%, #d6ad63 16%, #fff0b5 34%, #c18b3d 53%, #f5d58c 76%, #80521f 100%);
+  box-shadow: 0 0 16px rgba(239, 196, 113, .18);
+}
+.christmas-gift-box-seam {
+  position: absolute;
+  z-index: 1;
+  top: 17px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(255,226,177,.22);
+}
+.christmas-gift-box-lid {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 35px;
+  width: min(86vw, 282px);
+  height: 54px;
+  transform: translateX(-50%) rotateX(0deg);
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+  border: 1px solid rgba(255,224,174,.25);
+  border-radius: 7px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.18), transparent 38%),
+    repeating-linear-gradient(118deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+    linear-gradient(110deg, #9b1a29 0%, #74101d 48%, #4b0913 100%);
+  box-shadow: inset 0 2px 12px rgba(255,255,255,.12), 0 9px 20px rgba(0,0,0,.38);
+  animation: christmas-gift-lid-open 1.05s cubic-bezier(.2,.72,.2,1) .62s forwards;
+}
+.christmas-gift-lid-ribbon {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 34px;
+  height: 100%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #80521f, #d6ad63 18%, #fff0b5 38%, #c18b3d 58%, #f5d58c 78%, #80521f);
+}
+.christmas-gift-bow {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: -42px;
+  width: 118px;
+  height: 60px;
+  transform: translateX(-50%);
+  transform-origin: 50% 90%;
+  animation: christmas-gift-bow-release .7s ease-in .22s forwards;
+}
+.christmas-gift-bow span {
+  position: absolute;
+  top: 4px;
+  width: 55px;
+  height: 34px;
+  border: 2px solid rgba(255,232,180,.72);
+  border-radius: 70% 12% 70% 12%;
+  background: linear-gradient(145deg, #fff0bd, #c18a3b 44%, #7e4b20);
+  box-shadow: inset 0 2px 7px rgba(255,255,255,.4), 0 4px 8px rgba(0,0,0,.3);
+}
+.christmas-gift-bow span:first-child {
+  left: 5px;
+  transform: rotate(24deg);
+}
+.christmas-gift-bow span:nth-child(2) {
+  right: 5px;
+  transform: scaleX(-1) rotate(24deg);
+}
+.christmas-gift-bow i {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  width: 23px;
+  height: 24px;
+  transform: translateX(-50%);
+  border-radius: 40%;
+  background: linear-gradient(100deg, #80521f, #f5d58c 48%, #9a632d);
+}
+@keyframes christmas-gift-bow-release {
+  0% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0); }
+  70% { opacity: 1; transform: translate(-50%, 13px) scale(.94) rotate(7deg); }
+  100% { opacity: 0; transform: translate(-50%, 52px) scale(.72) rotate(17deg); }
+}
+@keyframes christmas-gift-lid-open {
+  0% { transform: translateX(-50%) rotateX(0deg) translateY(0); }
+  100% { transform: translateX(-50%) rotateX(-118deg) translateY(-48px); }
+}
+.christmas-gift-card {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 94px;
+  width: min(76vw, 264px);
+  min-height: 200px;
+  box-sizing: border-box;
+  padding: 16px 16px 13px;
+  transform: translate(-50%, 44px) scale(.86);
+  opacity: 0;
+  border: 1px solid rgba(178, 137, 67, .85);
+  border-radius: 5px;
+  color: #3d2922;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.85), transparent 45%),
+    repeating-linear-gradient(0deg, rgba(122,91,54,.025) 0 1px, transparent 1px 3px),
+    #f4ead5;
+  box-shadow: 0 18px 38px rgba(0,0,0,.55), inset 0 0 0 4px rgba(255,255,255,.48), inset 0 0 0 6px rgba(183,141,74,.12);
+  animation: christmas-gift-card-rise .85s cubic-bezier(.18,.78,.2,1) 1.25s forwards;
+}
+.christmas-gift-card::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(177,135,65,.35);
+  pointer-events: none;
+}
+@keyframes christmas-gift-card-rise {
+  0% { opacity: 0; transform: translate(-50%, 44px) scale(.86) rotateX(12deg); }
+  65% { opacity: 1; transform: translate(-50%, -8px) scale(1.015) rotateX(0); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1) rotateX(0); }
+}
+.christmas-gift-card-ornament {
+  color: #a77b39;
+  font-size: 12px;
+  letter-spacing: 7px;
+  margin-bottom: 3px;
+}
+.christmas-gift-card-kicker {
+  color: #94713d;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 2.1px;
+  margin-bottom: 8px;
+}
+.christmas-gift-card-copy {
+  margin: 0 auto 7px;
+  max-width: 230px;
+  font-family: "Noto Serif Armenian", Georgia, serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.christmas-gift-discount {
+  margin-top: 2px;
+  color: #8e1726;
+  font-family: "Cormorant Garamond", "Noto Serif Armenian", Georgia, serif;
+  font-size: 31px;
+  font-weight: 700;
+  letter-spacing: .7px;
+  line-height: 1;
+  text-shadow: 0 1px 0 rgba(255,255,255,.7);
+}
+.christmas-gift-card-footer {
+  margin-top: 4px;
+  color: #735a3d;
+  font-family: "Noto Serif Armenian", Georgia, serif;
+  font-size: 9px;
+  font-weight: 600;
+}
+.christmas-gift-instagram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 1px solid rgba(150, 93, 49, .35);
+  border-radius: 999px;
+  color: #6f2435;
+  background: rgba(255,255,255,.58);
+  font-size: 10px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.christmas-gift-instagram span {
+  font-size: 16px;
+  line-height: 1;
+}
+.christmas-gift-instagram-missing {
+  color: #806b5b;
+  font-size: 8px;
+  font-weight: 600;
+}
+.christmas-gift-floor-shadow {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  bottom: -22px;
+  width: 330px;
+  max-width: 110%;
+  height: 58px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0,0,0,.88), transparent 70%);
+  filter: blur(13px);
+}
+.christmas-gift-caption {
+  margin-top: 4px;
+  color: rgba(245,221,184,.88);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 20px;
+  letter-spacing: .4px;
+  text-shadow: 0 2px 12px #000;
+}
+.christmas-gift-status {
+  margin-top: 8px;
+  color: rgba(240,226,205,.66);
+  font-family: "Noto Serif Armenian", Georgia, serif;
+  font-size: 10px;
+  letter-spacing: .2px;
+}
+.christmas-gift-fallback-link {
+  margin-top: 10px;
+  color: #f0d29a;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 420px) {
+  .christmas-gift-page { padding-left: 12px; padding-right: 12px; }
+  .christmas-gift-scene { height: 390px; }
+  .christmas-gift-box { margin-bottom: 28px; }
+  .christmas-gift-card { bottom: 86px; width: min(78vw, 264px); padding: 14px 12px 11px; }
+  .christmas-gift-card-copy { font-size: 10px; }
+  .christmas-gift-discount { font-size: 29px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .christmas-gift-snow i, .christmas-gift-stage, .christmas-gift-halo,
+  .christmas-gift-bow, .christmas-gift-box-lid, .christmas-gift-card {
+    animation: none !important;
+  }
+  .christmas-gift-box-lid { transform: translateX(-50%) rotateX(-118deg) translateY(-48px); }
+  .christmas-gift-card { opacity: 1; transform: translate(-50%,0) scale(1); }
+}
