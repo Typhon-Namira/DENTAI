@@ -142,6 +142,7 @@ function PublicARStore({ slug }: { slug: string }) {
     const usdzUrl = store?.iphone_usdz_url?.trim();
     if (!usdzUrl) {
       setArMessage("Այս խանութի համար iPhone-ի 3D մոդելը կարգավորված չէ։");
+      addIOSDiagnostic("Կարգավորման սխալ․ USDZ URL-ը բացակայում է", { configuredUsdzUrl: store?.iphone_usdz_url || null });
       return false;
     }
     let audioTab: Window | null = null;
@@ -323,6 +324,13 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       } else {
         reportPopupAudio("play-returned-no-promise");
       }
+      window.setTimeout(() => {
+        if (player.paused && !player.error && player.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          reportPopupAudio("audio-load-timeout", {
+            diagnosis: "After 8 seconds Safari has not supplied playable audio data and has not exposed a MediaError. Check the media request, redirect/CDN response, and Safari media loading."
+          });
+        }
+      }, 8000);
       return true;
     } catch (reason) {
       try { if (audioTab && !audioTab.closed) audioTab.close(); } catch { /* Ignore close errors. */ }
@@ -360,6 +368,13 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
     const audio = audioRef.current;
     if (!audio || audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
       setArMessage("Ձայնը դեռ պատրաստ չէ։ Մի պահ սպասիր և կրկին փորձիր։");
+      addIOSDiagnostic("Հիմնական էջի audio fallback-ը պատրաստ չէ", {
+        audioElementExists: Boolean(audio),
+        readyState: audio?.readyState ?? null,
+        networkState: audio?.networkState ?? null,
+        mediaErrorCode: audio?.error?.code ?? null,
+        mediaErrorMessage: audio?.error?.message || ""
+      });
       return false;
     }
     // Do not let the optional AudioSession API prevent normal HTML audio playback.
@@ -375,13 +390,23 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       audio.currentTime = 0;
       const playback = audio.play();
       if (playback && typeof playback.catch === "function") {
-        void playback.catch(() => {
-          setArMessage("Ձայնը չհաջողվեց սկսել։ Ստուգիր ձայնային ֆայլի հղումը։");
+        void playback.catch((reason: unknown) => {
+          setArMessage("Ձայնը չհաջողվեց սկսել։");
+          addIOSDiagnostic("Հիմնական էջի audio.play() մերժվեց", {
+            rejectionName: reason instanceof Error ? reason.name : typeof reason,
+            rejectionMessage: reason instanceof Error ? reason.message : String(reason),
+            readyState: audio.readyState,
+            networkState: audio.networkState
+          });
         });
       }
       return true;
-    } catch {
+    } catch (reason) {
       setArMessage("Ձայնային ֆայլը հասանելի չէ։");
+      addIOSDiagnostic("Հիմնական էջի audio.play() synchronous exception", {
+        exceptionName: reason instanceof Error ? reason.name : typeof reason,
+        exceptionMessage: reason instanceof Error ? reason.message : String(reason)
+      });
       return false;
     }
   };
