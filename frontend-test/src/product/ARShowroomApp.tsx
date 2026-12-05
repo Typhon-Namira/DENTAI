@@ -154,6 +154,11 @@ function PublicARStore({ slug }: { slug: string }) {
         return false;
       }
       audioTabRef.current = audioTab;
+      addIOSDiagnostic("audio-tab:opened", {
+        popupBlocked: false,
+        popupClosed: audioTab.closed,
+        popupLocation: (() => { try { return audioTab.location.href; } catch { return "inaccessible"; } })()
+      });
       const doc = audioTab.document;
       // Paint the destination tab dark immediately, even before its new document is parsed.
       try {
@@ -181,6 +186,11 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
 <button id="return-home" type="button" hidden>Վերադառնալ հիմնական էջ</button>
 </body></html>`);
       doc.close();
+      addIOSDiagnostic("audio-tab:document-ready", {
+        popupReadyState: doc.readyState,
+        popupVisibilityState: doc.visibilityState,
+        quickLookAnchorPresent: Boolean(doc.getElementById("open-ar"))
+      });
       const player = doc.createElement("audio");
       player.src = audioUrl;
       player.preload = "auto";
@@ -190,6 +200,28 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       player.setAttribute("playsinline", "");
       player.style.display = "none";
       doc.body.appendChild(player);
+      const reportPopupAudio = (stage: string, extra: Record<string, unknown> = {}) => {
+        const popupError = player.error;
+        addIOSDiagnostic("audio-tab:" + stage, {
+          popupAudioSrc: player.currentSrc || player.src || "",
+          popupAudioReadyState: player.readyState,
+          popupAudioNetworkState: player.networkState,
+          popupAudioPaused: player.paused,
+          popupAudioCurrentTime: player.currentTime,
+          popupAudioDuration: Number.isFinite(player.duration) ? player.duration : String(player.duration),
+          popupAudioBuffered: Array.from({ length: player.buffered.length }, (_, i) => ({
+            start: player.buffered.start(i), end: player.buffered.end(i)
+          })),
+          popupMediaError: popupError ? { code: popupError.code, message: popupError.message || "" } : null,
+          ...extra
+        });
+      };
+      [
+        "loadstart", "progress", "suspend", "abort", "error", "emptied",
+        "stalled", "loadedmetadata", "loadeddata", "canplay", "canplaythrough",
+        "playing", "waiting", "pause", "ended"
+      ].forEach(type => player.addEventListener(type, () => reportPopupAudio("media:" + type)));
+      reportPopupAudio("source-assigned", { popupPreload: player.preload, popupAutoplay: player.autoplay });
       let audioWasBackgrounded = false;
       let returnedFromAR = false;
       const stopPlayer = () => {
@@ -214,6 +246,11 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         returnButton.hidden = false;
       };
       doc.addEventListener("visibilitychange", () => {
+        reportPopupAudio("lifecycle:visibilitychange", {
+          popupVisibilityState: doc.visibilityState,
+          quickLookLaunched,
+          audioWasBackgrounded
+        });
         if (doc.visibilityState === "hidden") {
           if (quickLookLaunched) audioWasBackgrounded = true;
         } else {
@@ -227,11 +264,26 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       audioTab.addEventListener("pagehide", stopPlayer);
       let quickLookLaunched = false;
       const launchQuickLook = () => {
-        if (quickLookLaunched || audioTab?.closed) return;
+        reportPopupAudio("quicklook:before-click", {
+          quickLookAlreadyLaunched: quickLookLaunched,
+          popupClosed: Boolean(audioTab?.closed),
+          quickLookHref: arLink.href,
+          quickLookRel: arLink.rel,
+          quickLookUserAgent: navigator.userAgent
+        });
+        if (quickLookLaunched || audioTab?.closed) {
+          reportPopupAudio("quicklook:blocked", {
+            quickLookAlreadyLaunched: quickLookLaunched,
+            popupClosed: Boolean(audioTab?.closed)
+          });
+          return;
+        }
         quickLookLaunched = true;
         arLink.click();
+        reportPopupAudio("quicklook:click-dispatched");
       };
       const handleAudioStarted = () => {
+        reportPopupAudio("playback-started");
         // The loading indicator is only for audio startup. Remove it as soon
         // as playback really begins, immediately before opening Quick Look.
         loadingScreen.hidden = true;
@@ -240,16 +292,29 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       // Do not open AR merely because the second tab was created or play()
       // was requested. Wait until the audio is genuinely playing.
       player.addEventListener("playing", handleAudioStarted, { once: true });
+      reportPopupAudio("play-requested", {
+        popupUserActivation: navigator.userActivation ? {
+          isActive: navigator.userActivation.isActive,
+          hasBeenActive: navigator.userActivation.hasBeenActive
+        } : null
+      });
       const playback = player.play();
       if (playback && typeof playback.then === "function") {
         void playback.then(() => {
+          reportPopupAudio("play-promise-resolved");
           if (!player.paused && player.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
             handleAudioStarted();
           }
-        }).catch(() => {
+        }).catch((reason: unknown) => {
+          reportPopupAudio("play-promise-rejected", {
+            rejectionName: reason instanceof Error ? reason.name : typeof reason,
+            rejectionMessage: reason instanceof Error ? reason.message : String(reason)
+          });
           // Keep the loading indicator visible; the playing event remains
           // responsible for hiding it when audio actually starts.
         });
+      } else {
+        reportPopupAudio("play-returned-no-promise");
       }
       return true;
     } catch {
@@ -293,6 +358,8 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       platform: navigator.platform,
       maxTouchPoints: navigator.maxTouchPoints,
       language: navigator.language,
+      screen: { width: screen.width, height: screen.height, pixelRatio: devicePixelRatio },
+      viewport: { width: innerWidth, height: innerHeight, visualWidth: visualViewport?.width ?? null, visualHeight: visualViewport?.height ?? null, visualScale: visualViewport?.scale ?? null },
       online: navigator.onLine,
       visibilityState: document.visibilityState,
       pageUrl: location.href,
