@@ -189,12 +189,9 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
 #loading-spinner{width:38px;height:38px;border:3px solid rgba(255,255,255,.22);border-top-color:#f0d5a5;border-radius:50%;animation:loading-spin .8s linear infinite}
 @keyframes loading-spin{to{transform:rotate(360deg)}}
 #loading-label{font:500 15px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:rgba(255,255,255,.88)}
-#return-home{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min( calc(100% - 40px),360px);min-height:54px;padding:14px 20px;border:1px solid #f0d5a5;border-radius:14px;background:linear-gradient(180deg,#e54b51,#a91632);color:#fff;font:700 16px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 7px 22px #0006;cursor:pointer}
-#return-home[hidden]{display:none!important}
 </style></head><body>
 <a id="open-ar" rel="ar" href="${usdzUrl}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" style="width:1px;height:1px;position:absolute;opacity:0"></a>
 <div id="loading-screen" role="status" aria-live="polite"><div id="loading-spinner"></div><div id="loading-label">Բեռնվում է...</div></div>
-<button id="return-home" type="button" hidden>Վերադառնալ հիմնական էջ</button>
 </body></html>`);
       doc.close();
       addIOSDiagnostic("audio-tab:document-ready", {
@@ -242,25 +239,19 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         try { player.currentTime = 0; } catch { /* Ignore media reset errors. */ }
       };
       const arLink = doc.getElementById("open-ar") as HTMLAnchorElement | null;
-      const returnButton = doc.getElementById("return-home") as HTMLButtonElement | null;
       const loadingScreen = doc.getElementById("loading-screen") as HTMLDivElement | null;
-      if (!arLink || !returnButton || !loadingScreen) {
+      if (!arLink || !loadingScreen) {
         throw new Error("AR launch controls could not be created.");
       }
-      returnButton.addEventListener("click", () => {
+      const showGiftExperience = () => {
+        if (!audioWasBackgrounded || returnedFromAR) return;
+        returnedFromAR = true;
         stopPlayer();
         try {
           if (audioTab && !audioTab.closed) audioTab.location.replace(giftPageUrl);
         } catch {
-          try { if (audioTab && !audioTab.closed) audioTab.location.href = giftPageUrl; } catch { /* Keep the existing tab if navigation is unavailable. */ }
+          try { if (audioTab && !audioTab.closed) audioTab.location.href = giftPageUrl; } catch { /* Keep the current AR return page if Safari blocks navigation. */ }
         }
-      });
-      const showReturnButton = () => {
-        if (!audioWasBackgrounded || returnedFromAR) return;
-        returnedFromAR = true;
-        stopPlayer();
-        loadingScreen.hidden = true;
-        returnButton.hidden = false;
       };
       doc.addEventListener("visibilitychange", () => {
         reportPopupAudio("lifecycle:visibilitychange", {
@@ -271,13 +262,13 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         if (doc.visibilityState === "hidden") {
           if (quickLookLaunched) audioWasBackgrounded = true;
         } else {
-          showReturnButton();
+          showGiftExperience();
         }
       });
       // Safari may restore Quick Look without a reliable visibilitychange
       // sequence, so also detect the tab regaining focus or being shown.
-      audioTab.addEventListener("focus", showReturnButton);
-      audioTab.addEventListener("pageshow", showReturnButton);
+      audioTab.addEventListener("focus", showGiftExperience);
+      audioTab.addEventListener("pageshow", showGiftExperience);
       audioTab.addEventListener("pagehide", stopPlayer);
       let quickLookLaunched = false;
       const launchQuickLook = () => {
