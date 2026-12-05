@@ -835,17 +835,6 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         <div className="santa-cta santa-cta-disabled"><span>Այս հղումը բացիր iPhone-ով կամ Android-ով</span></div>
       )}
       {arMessage && <p className="santa-notice" role="status">{arMessage}</p>}
-      {iosSafariTestMode && (
-        <section role="status" aria-live="polite" style={{ marginTop: 14, padding: 12, border: "1px solid rgba(255,255,255,.35)", borderRadius: 10, background: "rgba(0,0,0,.68)", color: "#fff", textAlign: "left", fontSize: 12, lineHeight: 1.6 }}>
-          <strong>Պատճառի ուղիղ ախտորոշում</strong>
-          <p style={{ margin: "7px 0 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-            {iosDiagnosticMessage || "Սեղմիր վերևի կոճակը։ Կգրանցվեն touch/pointer/click իրադարձությունները և կպարզվի՝ որ տարրն է ստանում հպումը։"}
-          </p>
-          <div style={{ marginTop: 8, maxHeight: 260, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 10, opacity: .92 }}>
-            {iosTouchTrace.map((item, index) => <div key={index} style={{ borderTop: "1px solid rgba(255,255,255,.18)", paddingTop: 5, marginTop: 5 }}>{item}</div>)}
-          </div>
-        </section>
-      )}
       <div className="santa-footnote"><span>✦</span> POINT · TAP · DISCOVER <span>✦</span></div>
     </section>
     <div className="santa-bottom" aria-hidden="true">MADE WITH CHRISTMAS MAGIC</div>
