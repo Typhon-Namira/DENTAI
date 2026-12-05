@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import "@google/model-viewer";
+import { ChristmasGiftExperience } from "./ChristmasGiftExperience";
 
 type Store = {
   id: string; name: string; slug: string; android_glb_url: string;
-  ar_audio_url?: string | null; iphone_usdz_url: string; is_active: boolean;
+  ar_audio_url?: string | null; instagram_handle?: string | null; iphone_usdz_url: string; is_active: boolean;
 };
 type FormState = Omit<Store, "id" | "is_active"> & { is_active: boolean };
 const EMPTY: FormState = {
-  name: "", slug: "", android_glb_url: "", ar_audio_url: "", iphone_usdz_url: "", is_active: true
+  name: "", slug: "", android_glb_url: "", ar_audio_url: "", instagram_handle: "", iphone_usdz_url: "", is_active: true
 };
 const API = "/api/ar-showroom";
 const ModelViewer = "model-viewer" as any;
@@ -49,7 +50,10 @@ function isAndroid() { return /Android/i.test(navigator.userAgent); }
 export function ARShowroomApp() {
   const path = window.location.pathname;
   const publicMatch = path.match(/^\/s\/([a-z0-9-]+)\/?$/i);
-  if (publicMatch) return <PublicARStore slug={publicMatch[1]} />;
+  if (publicMatch) {
+    const giftMode = new URLSearchParams(window.location.search).get("gift") === "1";
+    return giftMode ? <ChristmasGiftExperience slug={publicMatch[1]} /> : <PublicARStore slug={publicMatch[1]} />;
+  }
   return <AdminConsole />;
 }
 
@@ -140,6 +144,7 @@ function PublicARStore({ slug }: { slug: string }) {
   const startAudioInSeparateTab = () => {
     const audioUrl = store?.ar_audio_url?.trim() || TEST_AUDIO_URL;
     const usdzUrl = store?.iphone_usdz_url?.trim();
+    const giftPageUrl = `${window.location.origin}/s/${encodeURIComponent(slug)}?gift=1`;
     if (!usdzUrl) {
       setArMessage("Այս խանութի համար iPhone-ի 3D մոդելը կարգավորված չէ։");
       addIOSDiagnostic("Կարգավորման սխալ․ USDZ URL-ը բացակայում է", { configuredUsdzUrl: store?.iphone_usdz_url || null });
@@ -244,7 +249,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       }
       returnButton.addEventListener("click", () => {
         stopPlayer();
-        try { audioTab?.close(); } catch { /* Safari may decline to close a tab. */ }
+        try { audioTab?.location.replace(giftPageUrl); } catch { window.location.href = giftPageUrl; }
       });
       const showReturnButton = () => {
         if (!audioWasBackgrounded || returnedFromAR) return;
@@ -928,8 +933,8 @@ function AdminConsole() {
     setEditing(store.id);
     setForm({
       name: store.name, slug: store.slug, android_glb_url: store.android_glb_url,
-      ar_audio_url: store.ar_audio_url || "", iphone_usdz_url: store.iphone_usdz_url,
-      is_active: store.is_active
+      ar_audio_url: store.ar_audio_url || "", instagram_handle: store.instagram_handle || "",
+      iphone_usdz_url: store.iphone_usdz_url, is_active: store.is_active
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -986,6 +991,8 @@ function AdminConsole() {
         <label style={fieldLabel}>Android · GLB URL<input style={field} type="url" placeholder="https://cdn.example.com/model.glb" value={form.android_glb_url} onChange={e => setForm(v => ({ ...v, android_glb_url: e.target.value }))} required /></label>
         <label style={fieldLabel}>Android · Audio URL (optional)<input style={field} type="url" placeholder="https://cdn.example.com/audio.mp3" value={form.ar_audio_url || ""} onChange={e => setForm(v => ({ ...v, ar_audio_url: e.target.value }))} /></label>
         <label style={fieldLabel}>iPhone · USDZ Model URL<input style={field} type="url" placeholder="https://cdn.example.com/model.usdz" value={form.iphone_usdz_url} onChange={e => setForm(v => ({ ...v, iphone_usdz_url: e.target.value }))} required /></label>
+        <label style={fieldLabel}>Instagram ID<input style={field} type="text" placeholder="@yourshop" value={form.instagram_handle || ""} autoCapitalize="none" autoCorrect="off" onChange={e => setForm(v => ({ ...v, instagram_handle: e.target.value }))} /></label>
+        <div style={{ color: "#778493", fontSize: 11, lineHeight: 1.5, marginTop: -8 }}>Enter the username with or without @. The gift screen will open this profile automatically.</div>
         <label style={{ ...fieldLabel, display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={form.is_active} onChange={e => setForm(v => ({ ...v, is_active: e.target.checked }))} /> Public link active</label>
         {error && <p style={{ color: "#b33", fontSize: 13 }}>{error}</p>}
         <button style={primaryButton} disabled={busy || (!editing && stores.length >= 50)}>{busy ? "Saving…" : editing ? "Save changes" : "Create store & generate link"}</button>
