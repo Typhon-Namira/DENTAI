@@ -46,7 +46,7 @@ export function ChristmasGiftExperience({ slug }: { slug: string }) {
     if (!instagramUrl) return;
     const timer = window.setTimeout(() => {
       window.location.assign(instagramUrl);
-    }, 3200);
+    }, 3500);
     return () => window.clearTimeout(timer);
   }, [instagramUrl]);
 
