@@ -90,7 +90,7 @@ function normalizeCreate(input) {
     ? String(input.ar_audio_url ?? input.android_audio_url).trim() : "";
   const iphone_usdz_url = typeof input.iphone_usdz_url === "string" ? input.iphone_usdz_url.trim() : "";
   const instagram_handle = typeof input.instagram_handle === "string" ? input.instagram_handle.trim().replace(/^@/, "") : "";
-  if (instagram_handle && !/^(?!\\.)(?!.*\\.\\.)(?!.*\\.$)[A-Za-z0-9._]{1,30}$/.test(instagram_handle)) {
+  if (instagram_handle && !/^(?!\.)(?!.*\.\.)(?!.*\.$)[A-Za-z0-9._]{1,30}$/.test(instagram_handle)) {
     throw new Error("Instagram ID must be a valid username, with or without @.");
   }
   if (name.length < 2 || name.length > 160) throw new Error("Store name must be 2–160 characters.");
