@@ -261,6 +261,66 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
   };
   const [audioReady, setAudioReady] = useState(false);
   const [audioLoadFailed, setAudioLoadFailed] = useState(false);
+  const [iosDiagnosticLog, setIosDiagnosticLog] = useState<string[]>([]);
+  const iosSafariTestMode = slug === "test" &&
+    /iPhone|iPad|iPod/i.test(navigator.userAgent) &&
+    /Safari/i.test(navigator.userAgent) &&
+    !/(CriOS|FxiOS|EdgiOS|OPiOS)/i.test(navigator.userAgent);
+  const addIOSDiagnostic = (stage: string, extra: Record<string, unknown> = {}) => {
+    if (!iosSafariTestMode) return;
+    const audio = audioRef.current;
+    const mediaError = audio?.error;
+    const resourceEntries = performance.getEntriesByType("resource")
+      .filter((entry) => entry.name === audio?.currentSrc || entry.name === audio?.src)
+      .map((entry) => {
+        const resource = entry as PerformanceResourceTiming;
+        return {
+          name: resource.name,
+          initiatorType: resource.initiatorType,
+          durationMs: Math.round(resource.duration),
+          transferSize: resource.transferSize,
+          encodedBodySize: resource.encodedBodySize,
+          decodedBodySize: resource.decodedBodySize,
+          responseStart: resource.responseStart,
+          responseEnd: resource.responseEnd
+        };
+      });
+    const snapshot = {
+      stage,
+      timestamp: new Date().toISOString(),
+      elapsedMs: Math.round(performance.now()),
+      userAgent: navigator.userAgent,
+      platform: navigator.platform,
+      maxTouchPoints: navigator.maxTouchPoints,
+      language: navigator.language,
+      online: navigator.onLine,
+      visibilityState: document.visibilityState,
+      pageUrl: location.href,
+      audioUrlConfigured: store?.ar_audio_url?.trim() || TEST_AUDIO_URL,
+      audioCurrentSrc: audio?.currentSrc || "",
+      audioSrc: audio?.src || "",
+      audioCrossOrigin: audio?.crossOrigin,
+      audioPreload: audio?.preload,
+      audioReadyState: audio?.readyState,
+      audioNetworkState: audio?.networkState,
+      audioPaused: audio?.paused,
+      audioEnded: audio?.ended,
+      audioCurrentTime: audio?.currentTime,
+      audioDuration: Number.isFinite(audio?.duration) ? audio?.duration : String(audio?.duration),
+      audioSeeking: audio?.seeking,
+      audioBuffered: audio ? Array.from({ length: audio.buffered.length }, (_, i) => ({
+        start: audio.buffered.start(i), end: audio.buffered.end(i)
+      })) : [],
+      mediaError: mediaError ? {
+        code: mediaError.code,
+        message: mediaError.message || ""
+      } : null,
+      usdzUrl: store?.iphone_usdz_url || "",
+      audioResourceTiming: resourceEntries,
+      ...extra
+    };
+    setIosDiagnosticLog(previous => [...previous, JSON.stringify(snapshot, null, 2)].slice(-30));
+  };
   const startArAudio = () => {
     const audio = audioRef.current;
     if (!audio || audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -321,8 +381,25 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
     audioRef.current = audio;
     setAudioReady(false);
     setAudioLoadFailed(false);
-    const handleReady = () => setAudioReady(true);
-    const handleError = () => setAudioLoadFailed(true);
+    const handleReady = () => {
+      setAudioReady(true);
+      addIOSDiagnostic("preload:canplay");
+    };
+    const handleError = () => {
+      setAudioLoadFailed(true);
+      addIOSDiagnostic("preload:error");
+    };
+    const diagnosticEvents = [
+      "loadstart", "progress", "suspend", "abort", "error", "emptied",
+      "stalled", "loadedmetadata", "loadeddata", "canplay", "canplaythrough",
+      "playing", "waiting", "pause", "ended"
+    ];
+    const diagnosticHandlers = diagnosticEvents.map(type => {
+      const handler = () => addIOSDiagnostic("media:" + type);
+      audio.addEventListener(type, handler);
+      return [type, handler] as const;
+    });
+    addIOSDiagnostic("preload:before-src", { configuredAudioUrl: audioUrl });
     audio.addEventListener("canplay", handleReady);
     audio.addEventListener("error", handleError);
     audio.src = audioUrl;
@@ -332,6 +409,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       audio.pause();
       audio.removeEventListener("canplay", handleReady);
       audio.removeEventListener("error", handleError);
+      diagnosticHandlers.forEach(([type, handler]) => audio.removeEventListener(type, handler));
       if (audioRef.current === audio) audioRef.current = null;
     };
   }, [store?.ar_audio_url, store?.slug]);
@@ -597,6 +675,16 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
               alt="Բացել AR ցուցադրումը"
             />
           </a>
+        ) : iosSafariTestMode && audioLoadFailed ? (
+          <button
+            type="button"
+            className="santa-cta santa-cta-waiting"
+            onClick={() => addIOSDiagnostic("main-cta-tapped-while-audio-failed", {
+              actionTaken: "diagnostics-only; AR/audio launch was not attempted"
+            })}
+          >
+            <span>Ձայնը չբեռնվեց · ثبت diagnostic</span>
+          </button>
         ) : (
           <button type="button" className="santa-cta santa-cta-waiting" disabled aria-busy="true">
             <span>{audioLoadFailed ? "Ձայնը չբեռնվեց" : "Ձայնը պատրաստվում է…"}</span>
@@ -617,6 +705,17 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         <div className="santa-cta santa-cta-disabled"><span>Այս հղումը բացիր iPhone-ով կամ Android-ով</span></div>
       )}
       {arMessage && <p className="santa-notice" role="status">{arMessage}</p>}
+      {iosSafariTestMode && (
+        <section style={{ marginTop: 14, padding: 12, border: "1px solid rgba(255,255,255,.35)", borderRadius: 10, background: "rgba(0,0,0,.58)", color: "#fff", textAlign: "left", fontSize: 11 }}>
+          <strong>iOS Safari diagnostics · TEST ONLY</strong>
+          <p style={{ margin: "6px 0" }}>این بخش فقط اطلاعات فنی را ثبت می‌کند و هیچ درخواست اجرای AR یا صدا ارسال نمی‌کند.</p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+            <button type="button" onClick={() => addIOSDiagnostic("manual-snapshot")} style={{ padding: "7px 9px" }}>ثبت وضعیت فعلی</button>
+            <button type="button" onClick={() => void navigator.clipboard?.writeText(iosDiagnosticLog.join("\\n\\n"))} style={{ padding: "7px 9px" }}>کپی گزارش</button>
+          </div>
+          <pre style={{ maxHeight: 280, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 10, lineHeight: 1.45, margin: 0 }}>{iosDiagnosticLog.length ? iosDiagnosticLog.join("\\n\\n") : "هنوز رویدادی ثبت نشده است."}</pre>
+        </section>
+      )}
       <div className="santa-footnote"><span>✦</span> POINT · TAP · DISCOVER <span>✦</span></div>
     </section>
     <div className="santa-bottom" aria-hidden="true">MADE WITH CHRISTMAS MAGIC</div>
