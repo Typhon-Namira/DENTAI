@@ -89,13 +89,17 @@ function normalizeCreate(input) {
   const ar_audio_url = typeof (input.ar_audio_url ?? input.android_audio_url) === "string"
     ? String(input.ar_audio_url ?? input.android_audio_url).trim() : "";
   const iphone_usdz_url = typeof input.iphone_usdz_url === "string" ? input.iphone_usdz_url.trim() : "";
+  const instagram_handle = typeof input.instagram_handle === "string" ? input.instagram_handle.trim().replace(/^@/, "") : "";
+  if (instagram_handle && !/^(?!\\.)(?!.*\\.\\.)(?!.*\\.$)[A-Za-z0-9._]{1,30}$/.test(instagram_handle)) {
+    throw new Error("Instagram ID must be a valid username, with or without @.");
+  }
   if (name.length < 2 || name.length > 160) throw new Error("Store name must be 2–160 characters.");
   if (slug.length < 2 || slug.length > 80 || !SLUG_RE.test(slug)) throw new Error("Public slug must use lowercase letters, numbers and hyphens.");
   if (!validAsset(android_glb_url) || !validAsset(iphone_usdz_url) || !validAsset(ar_audio_url, true)) {
     throw new Error("Model and audio URLs must be public HTTPS URLs.");
   }
   return { name, slug, android_glb_url, ar_audio_url: ar_audio_url || null, iphone_usdz_url,
-    is_active: input.is_active !== false };
+    instagram_handle: instagram_handle || null, is_active: input.is_active !== false };
 }
 async function getStores() {
   const value = await redis("GET", STORES_KEY);
@@ -167,7 +171,7 @@ export default async function handler(req, res) {
         if (index < 0) return fail(res, 404, "Store was not found.");
         const input = bodyOf(req), current = stores[index];
         const next = { ...current };
-        for (const key of ["name", "android_glb_url", "ar_audio_url", "iphone_usdz_url", "is_active"]) {
+        for (const key of ["name", "android_glb_url", "ar_audio_url", "iphone_usdz_url", "instagram_handle", "is_active"]) {
           if (Object.hasOwn(input, key)) next[key] = input[key];
         }
         try {
@@ -190,7 +194,8 @@ export default async function handler(req, res) {
       if (!store) return fail(res, 404, "This AR showroom link is unavailable.");
       return send(res, 200, {
         name: store.name, slug: store.slug, android_glb_url: store.android_glb_url,
-        ar_audio_url: store.ar_audio_url, iphone_usdz_url: store.iphone_usdz_url
+        ar_audio_url: store.ar_audio_url, iphone_usdz_url: store.iphone_usdz_url,
+        instagram_handle: store.instagram_handle || null
       });
     }
     return fail(res, 404, "Route not found.");
