@@ -364,6 +364,64 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
     const extraText = Object.keys(extra).length ? `\nDetails: ${JSON.stringify(extra)}` : "";
     setIosDiagnosticMessage(`${stage}\n${audioState}\n${errorState}${extraText}`);
   };
+  // Capture native touch/pointer/click events before React handlers. This helps
+  // identify overlays, hit-test mismatches, and taps that never become clicks.
+  const [iosTouchTrace, setIosTouchTrace] = useState<string[]>([]);
+  useEffect(() => {
+    if (!iosSafariTestMode) return;
+    const describe = (element: Element | null) => {
+      if (!element) return null;
+      const style = window.getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        tag: element.tagName.toLowerCase(),
+        id: (element as HTMLElement).id || "",
+        className: typeof (element as HTMLElement).className === "string" ? (element as HTMLElement).className : "",
+        text: (element.textContent || "").trim().slice(0, 90),
+        pointerEvents: style.pointerEvents,
+        visibility: style.visibility,
+        display: style.display,
+        position: style.position,
+        zIndex: style.zIndex,
+        disabled: Boolean((element as HTMLButtonElement).disabled),
+        rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
+      };
+    };
+    const record = (event: Event) => {
+      const pointer = event as PointerEvent;
+      const touch = event as TouchEvent;
+      const point = pointer.clientX !== undefined && (pointer.clientX || pointer.clientY)
+        ? { x: pointer.clientX, y: pointer.clientY }
+        : touch.changedTouches?.length
+          ? { x: touch.changedTouches[0].clientX, y: touch.changedTouches[0].clientY }
+          : null;
+      const target = event.target instanceof Element ? event.target : null;
+      const hit = point ? document.elementFromPoint(point.x, point.y) : null;
+      const path = typeof event.composedPath === "function" ? event.composedPath().slice(0, 7).map(item =>
+        item instanceof Element ? describe(item) : String(item)
+      ) : [];
+      const entry = {
+        event: event.type,
+        trusted: event.isTrusted,
+        defaultPrevented: event.defaultPrevented,
+        cancelable: event.cancelable,
+        point,
+        target: describe(target),
+        hitTestTopElement: describe(hit),
+        composedPath: path,
+        userActivation: (navigator as any).userActivation ? {
+          isActive: (navigator as any).userActivation.isActive,
+          hasBeenActive: (navigator as any).userActivation.hasBeenActive
+        } : "unavailable",
+        time: Math.round(performance.now())
+      };
+      setIosTouchTrace(previous => [...previous.slice(-11), JSON.stringify(entry)]);
+      setIosDiagnosticMessage("TOUCH TRACE · " + event.type + "\\n" + JSON.stringify(entry, null, 2));
+    };
+    const types = ["touchstart", "touchend", "pointerdown", "pointerup", "click"];
+    types.forEach(type => document.addEventListener(type, record, { capture: true, passive: true }));
+    return () => types.forEach(type => document.removeEventListener(type, record, true));
+  }, [iosSafariTestMode]);
   const startArAudio = () => {
     const audio = audioRef.current;
     if (!audio || audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -770,8 +828,11 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         <section role="status" aria-live="polite" style={{ marginTop: 14, padding: 12, border: "1px solid rgba(255,255,255,.35)", borderRadius: 10, background: "rgba(0,0,0,.68)", color: "#fff", textAlign: "left", fontSize: 12, lineHeight: 1.6 }}>
           <strong>Պատճառի ուղիղ ախտորոշում</strong>
           <p style={{ margin: "7px 0 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-            {iosDiagnosticMessage || "Սեղմիր վերևի կոճակը։ Այստեղ անմիջապես կերևա՝ ինչու ձայնը չի բեռնվում կամ Safari-ն չի բացում նոր ներդիրը։"}
+            {iosDiagnosticMessage || "Սեղմիր վերևի կոճակը։ Կգրանցվեն touch/pointer/click իրադարձությունները և կպարզվի՝ որ տարրն է ստանում հպումը։"}
           </p>
+          <div style={{ marginTop: 8, maxHeight: 260, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 10, opacity: .92 }}>
+            {iosTouchTrace.map((item, index) => <div key={index} style={{ borderTop: "1px solid rgba(255,255,255,.18)", paddingTop: 5, marginTop: 5 }}>{item}</div>)}
+          </div>
         </section>
       )}
       <div className="santa-footnote"><span>✦</span> POINT · TAP · DISCOVER <span>✦</span></div>
