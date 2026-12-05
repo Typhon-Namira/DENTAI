@@ -68,6 +68,7 @@ function PublicARStore({ slug }: { slug: string }) {
   const arLaunchPendingRef = useRef(false);
   const arSessionActiveRef = useRef(false);
   const pageWasHiddenDuringARRef = useRef(false);
+  const giftRedirectedRef = useRef(false);
   const animationPhaseRef = useRef<"greeting" | "dance" | null>(null);
   const greetingCountRef = useRef(0);
   const danceLoopCountRef = useRef(0);
@@ -626,9 +627,16 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         }
       } else if (status === "not-presenting" || status === "session-ended") {
         stopSantaAnimationCycle();
+        const returnedFromAndroidAR = android &&
+          (arSessionActiveRef.current || arLaunchPendingRef.current);
         if (arSessionActiveRef.current || arLaunchPendingRef.current) stopArAudio();
         arLaunchPendingRef.current = false;
         arSessionActiveRef.current = false;
+        if (returnedFromAndroidAR && !giftRedirectedRef.current) {
+          giftRedirectedRef.current = true;
+          const giftPageUrl = `${window.location.origin}/s/${encodeURIComponent(slug)}?gift=1`;
+          window.location.replace(giftPageUrl);
+        }
       }
     };
 
@@ -663,10 +671,17 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       }
       if (document.visibilityState === "visible" && Date.now() < suppressInitialFocusUntilRef.current) return;
       if (document.visibilityState === "visible" && pageWasHiddenDuringARRef.current) {
+        const returnedFromAndroidAR = android &&
+          (arSessionActiveRef.current || arLaunchPendingRef.current);
         stopArAudio();
         pageWasHiddenDuringARRef.current = false;
         arLaunchPendingRef.current = false;
         arSessionActiveRef.current = false;
+        if (returnedFromAndroidAR && !giftRedirectedRef.current) {
+          giftRedirectedRef.current = true;
+          const giftPageUrl = `${window.location.origin}/s/${encodeURIComponent(slug)}?gift=1`;
+          window.location.replace(giftPageUrl);
+        }
       }
     };
     const handleWindowBlur = () => {
