@@ -714,7 +714,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
             <button type="button" onClick={() => addIOSDiagnostic("manual-snapshot")} style={{ padding: "7px 9px" }}>ثبت وضعیت فعلی</button>
             <button type="button" onClick={() => void navigator.clipboard?.writeText(iosDiagnosticLog.join("\n\n"))} style={{ padding: "7px 9px" }}>کپی گزارش</button>
           </div>
-          <pre style={{ maxHeight: 280, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 10, lineHeight: 1.45, margin: 0 }}>{iosDiagnosticLog.length ? iosDiagnosticLog.join("\\n\\n") : "هنوز رویدادی ثبت نشده است."}</pre>
+          <pre style={{ maxHeight: 280, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 10, lineHeight: 1.45, margin: 0 }}>{iosDiagnosticLog.length ? iosDiagnosticLog.join("\n\n") : "هنوز رویدادی ثبت نشده است."}</pre>
         </section>
       )}
       <div className="santa-footnote"><span>✦</span> POINT · TAP · DISCOVER <span>✦</span></div>
