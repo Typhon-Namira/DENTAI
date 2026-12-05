@@ -72,6 +72,7 @@ export function ChristmasGiftExperience({ slug }: { slug: string }) {
         <div className="christmas-gift-scene">
           <div className="christmas-gift-halo" aria-hidden="true" />
           <div className="christmas-gift-box">
+            <div className="christmas-gift-inner-glow" aria-hidden="true" />
             <div className="christmas-gift-card">
               <div className="christmas-gift-card-ornament">✦ ❄ ✦</div>
               <div className="christmas-gift-card-kicker">ՁՄԵՌ ՊԱՊԻ ՆՎԵՐԸ</div>
