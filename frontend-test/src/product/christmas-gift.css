@@ -241,7 +241,7 @@
 }
 .christmas-gift-card {
   position: absolute;
-  z-index: 4;
+  z-index: 6;
   left: 50%;
   bottom: 94px;
   width: min(76vw, 264px);
