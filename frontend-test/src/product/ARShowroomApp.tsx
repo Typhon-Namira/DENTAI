@@ -249,7 +249,11 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       }
       returnButton.addEventListener("click", () => {
         stopPlayer();
-        try { audioTab?.location.replace(giftPageUrl); } catch { window.location.href = giftPageUrl; }
+        try {
+          if (audioTab && !audioTab.closed) audioTab.location.replace(giftPageUrl);
+        } catch {
+          try { if (audioTab && !audioTab.closed) audioTab.location.href = giftPageUrl; } catch { /* Keep the existing tab if navigation is unavailable. */ }
+        }
       });
       const showReturnButton = () => {
         if (!audioWasBackgrounded || returnedFromAR) return;
