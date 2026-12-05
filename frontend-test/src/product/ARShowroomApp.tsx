@@ -499,10 +499,19 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
     audioRef.current = audio;
     setAudioReady(false);
     setAudioLoadFailed(false);
-    const handleReady = () => {
+    const handleReady = (event: Event) => {
+      const readyState = audio.readyState;
+      if (readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+        addIOSDiagnostic("Audio readiness event ignored", {
+          event: event.type,
+          readyState,
+          reason: "Not enough buffered data to start playback"
+        });
+        return;
+      }
       setAudioReady(true);
       setAudioLoadFailed(false);
-      addIOSDiagnostic("Ձայնի preload-ը հաջող է․ canplay", { readyState: audio.readyState });
+      addIOSDiagnostic("Ձայնի preload-ը հաջող է․ " + event.type, { readyState });
     };
     const handleError = () => {
       setAudioLoadFailed(true);
@@ -530,6 +539,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
     });
     addIOSDiagnostic("preload:before-src", { configuredAudioUrl: audioUrl });
     audio.addEventListener("canplay", handleReady);
+    audio.addEventListener("suspend", handleReady);
     audio.addEventListener("error", handleError);
     audio.src = audioUrl;
     audio.load();
@@ -537,6 +547,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
     return () => {
       audio.pause();
       audio.removeEventListener("canplay", handleReady);
+      audio.removeEventListener("suspend", handleReady);
       audio.removeEventListener("error", handleError);
       diagnosticHandlers.forEach(([type, handler]) => audio.removeEventListener(type, handler));
       if (audioRef.current === audio) audioRef.current = null;
