@@ -199,7 +199,6 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       player.controls = false;
       player.setAttribute("playsinline", "");
       player.style.display = "none";
-      doc.body.appendChild(player);
       const reportPopupAudio = (stage: string, extra: Record<string, unknown> = {}) => {
         const popupError = player.error;
         addIOSDiagnostic("audio-tab:" + stage, {
@@ -221,6 +220,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
         "stalled", "loadedmetadata", "loadeddata", "canplay", "canplaythrough",
         "playing", "waiting", "pause", "ended"
       ].forEach(type => player.addEventListener(type, () => reportPopupAudio("media:" + type)));
+      doc.body.appendChild(player);
       reportPopupAudio("source-assigned", { popupPreload: player.preload, popupAutoplay: player.autoplay });
       let audioWasBackgrounded = false;
       let returnedFromAR = false;
@@ -293,9 +293,9 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       // was requested. Wait until the audio is genuinely playing.
       player.addEventListener("playing", handleAudioStarted, { once: true });
       reportPopupAudio("play-requested", {
-        popupUserActivation: navigator.userActivation ? {
-          isActive: navigator.userActivation.isActive,
-          hasBeenActive: navigator.userActivation.hasBeenActive
+        popupUserActivation: (navigator as any).userActivation ? {
+          isActive: (navigator as any).userActivation.isActive,
+          hasBeenActive: (navigator as any).userActivation.hasBeenActive
         } : null
       });
       const playback = player.play();
@@ -775,13 +775,13 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-
       {arMessage && <p className="santa-notice" role="status">{arMessage}</p>}
       {iosSafariTestMode && (
         <section style={{ marginTop: 14, padding: 12, border: "1px solid rgba(255,255,255,.35)", borderRadius: 10, background: "rgba(0,0,0,.58)", color: "#fff", textAlign: "left", fontSize: 11 }}>
-          <strong>iOS Safari diagnostics · TEST ONLY</strong>
-          <p style={{ margin: "6px 0" }}>این بخش فقط اطلاعات فنی را ثبت می‌کند و هیچ درخواست اجرای AR یا صدا ارسال نمی‌کند.</p>
+          <strong>Advanced iPhone Diagnostics · TEST ONLY</strong>
+          <p style={{ margin: "6px 0" }}>Diagnostic logging only. No AR launch or audio playback is triggered by this panel.</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-            <button type="button" onClick={() => addIOSDiagnostic("manual-snapshot")} style={{ padding: "7px 9px" }}>ثبت وضعیت فعلی</button>
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(iosDiagnosticLog.join("\n\n"))} style={{ padding: "7px 9px" }}>کپی گزارش</button>
+            <button type="button" onClick={() => addIOSDiagnostic("manual-snapshot")} style={{ padding: "7px 9px" }}>Capture snapshot</button>
+            <button type="button" onClick={() => void navigator.clipboard?.writeText(iosDiagnosticLog.join("\n\n"))} style={{ padding: "7px 9px" }}>Copy report</button>
           </div>
-          <pre style={{ maxHeight: 280, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 10, lineHeight: 1.45, margin: 0 }}>{iosDiagnosticLog.length ? iosDiagnosticLog.join("\n\n") : "هنوز رویدادی ثبت نشده است."}</pre>
+          <pre style={{ maxHeight: 280, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 10, lineHeight: 1.45, margin: 0 }}>{iosDiagnosticLog.length ? iosDiagnosticLog.join("\n\n") : "No diagnostic events recorded yet."}</pre>
         </section>
       )}
       <div className="santa-footnote"><span>✦</span> POINT · TAP · DISCOVER <span>✦</span></div>
