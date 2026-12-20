@@ -511,8 +511,8 @@ a:active{transform:scale(.98)} .hint{font-size:12px;color:#8199a8;margin-top:20p
     {snowflakes.map((flake, i) => <i key={i} style={{ left: flake.left, animationDelay: flake.delay, animationDuration: flake.duration, width: flake.size, height: flake.size, opacity: flake.opacity }} />)}
   </div>;
 
-  if (loading) return <main className="santa-page">{snow}<div className="santa-loading">Պատրաստում ենք Ձեր ամանորյա անակնկալը…</div><ChristmasStyles /></main>;
-  if (error || !store) return <main className="santa-page">{snow}<section className="santa-card"><div className="santa-brand">AREV · CHRISTMAS MAGIC</div><h1>Սուրբ Ծննդյան անակնկալ</h1><p>{error || "This AR link is unavailable right now."}</p></section><ChristmasStyles /></main>;
+  if (loading) return <main className="santa-page">{snow}<div className="santa-loading">Պատրաստում ենք Ձեր անակնկալը…</div><ChristmasStyles /></main>;
+  if (error || !store) return <main className="santa-page">{snow}<section className="santa-card"><div className="santa-brand">AREVA</div><h1>Հատուկ անակնկալ</h1><p>{error || "This AR link is unavailable right now."}</p></section><ChristmasStyles /></main>;
 
   const arModes = apple ? "quick-look" : "webxr scene-viewer";
   return <main className="santa-page">
@@ -522,20 +522,20 @@ a:active{transform:scale(.98)} .hint{font-size:12px;color:#8199a8;margin-top:20p
     <div className="santa-light santa-light-one" aria-hidden="true" />
     <div className="santa-light santa-light-two" aria-hidden="true" />
     <section className="santa-card">
-      <div className="santa-brand"><span className="santa-brand-star">✦</span> AREV <span className="santa-brand-dot">·</span> CHRISTMAS MAGIC</div>
-      <div className="santa-store-kicker">A CHRISTMAS SURPRISE FROM</div>
+      <div className="santa-brand"><span className="santa-brand-star">✦</span> AREVA</div>
+      <div className="santa-store-kicker">A SURPRISE FROM</div>
       <h2 className="santa-store-name">{store.name}</h2>
       <div className="santa-divider"><span>✧</span></div>
-      <div className="santa-eyebrow">A MAGICAL MOMENT IS WAITING FOR YOU</div>
-      <h1>Ձմեռ Պապը եկել է<br /><em>քեզ համար նվերով</em></h1>
-      <p className="santa-description">{apple ? "Սեղմիր կոճակը՝ նվերի ձայնը լսելու և Ձմեռ Պապին անմիջապես իրական միջավայրում տեսնելու համար։" : "Հեռախոսդ ուղղիր դեպի ազատ տարածություն և սեղմիր ստորև գտնվող կոճակը։ Կբացվի տեսախցիկը, և Ձմեռ Պապը կհայտնվի հենց քո դիմաց՝ իր նվերով։"}</p>
+      <div className="santa-eyebrow">A SPECIAL MOMENT IS WAITING FOR YOU</div>
+      <h1>Քեզ համար՝<br /><em>մի հատուկ անակնկալ</em></h1>
+      <p className="santa-description">{apple ? "Սեղմիր կոճակը՝ անակնկալի ձայնը լսելու և այն անմիջապես իրական միջավայրում տեսնելու համար։" : "Հեռախոսդ ուղղիր դեպի ազատ տարածություն և սեղմիր ստորև գտնվող կոճակը։ Կբացվի տեսախցիկը, և անակնկալը կհայտնվի հենց քո դիմաց։"}</p>
       <ModelViewer
         ref={viewerRef}
         className="santa-model-viewer"
         style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", display: "block", opacity: 0, visibility: "hidden", pointerEvents: "none", zIndex: 1, border: 0, background: "transparent" }}
         src={apple ? undefined : store.android_glb_url}
         ios-src={store.iphone_usdz_url || undefined}
-        alt="Interactive 3D Christmas surprise model"
+        alt="Interactive 3D surprise model"
         ar
         ar-modes={arModes}
         ar-scale="auto"
@@ -574,7 +574,7 @@ a:active{transform:scale(.98)} .hint{font-size:12px;color:#8199a8;margin-top:20p
           disabled={!modelReady || !arReady}
           aria-busy={!modelReady || !arReady}
         >
-          <span>{!modelReady ? "Ձմեռ Պապը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : "Բացել տեսախցիկը և ստանալ նվերը"}</span>
+          <span>{!modelReady ? "Անակնկալը պատրաստվում է…" : !arReady ? "Պատրաստվում է տեսախցիկը…" : "Բացել տեսախցիկը և ստանալ նվերը"}</span>
           <span className="santa-cta-arrow">↗</span>
         </button>
       )) : (
@@ -583,7 +583,7 @@ a:active{transform:scale(.98)} .hint{font-size:12px;color:#8199a8;margin-top:20p
       {arMessage && <p className="santa-notice" role="status">{arMessage}</p>}
       <div className="santa-footnote"><span>✦</span> POINT · TAP · DISCOVER <span>✦</span></div>
     </section>
-    <div className="santa-bottom" aria-hidden="true">MADE WITH CHRISTMAS MAGIC</div>
+    <div className="santa-bottom" aria-hidden="true">MADE TO CREATE MOMENTS</div>
     <ChristmasStyles />
   </main>;
 }
